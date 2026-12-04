@@ -10,7 +10,16 @@ set -euo pipefail
 pak_version="0.11.1"
 pak_sha256="c074353d1341a21d9eb713f8dd0f067300a19cd32953e3e0c036f32617231e37"
 pak_file="pak_${pak_version}_R-4-5_x86_64-linux-gnu.tar.gz"
-pak_url="https://r-lib.github.io/p/pak/stable/linux-gnu/x86_64/${pak_file}"
+# r-lib's stable index (https://r-lib.github.io/p/pak/stable/linux-gnu/x86_64/)
+# serves only the newest build: pak 0.11.2 replaced 0.11.1 there on 2026-11-08
+# and the old file path now answers 404. Every build in that index is published
+# to r-lib's GitHub container registry and listed with
+# DownloadURL: https://ghcr.io/v2/r-lib/pak/blobs/sha256:<digest>, so the exact
+# reviewed bytes stay reachable by their digest. GHCR wants an anonymous pull
+# token even for a public blob; the checksum below still decides what installs.
+pak_registry="https://ghcr.io"
+pak_repository="r-lib/pak"
+pak_url="${pak_registry}/v2/${pak_repository}/blobs/sha256:${pak_sha256}"
 pak_archive="${RUNNER_TEMP}/${pak_file}"
 pak_library="${R_LIBS_USER}"
 
@@ -24,10 +33,24 @@ if [[ "$pak_library" != /* || "$pak_library" == *:* ]]; then
   exit 1
 fi
 
+pak_fail() {
+  echo "::error title=pak bootstrap::$1 If GHCR no longer holds pak ${pak_version} (digest ${pak_sha256}), move every pak pin together: this script's version and checksum, the three 'Reverify reviewed pak bootstrap' steps, and the pak part of each cache-version key." >&2
+  exit 1
+}
+
 mkdir -p "$pak_library"
-curl --proto '=https' --proto-redir '=https' --tlsv1.2 \
-  --fail --show-error --silent --location \
-  --retry 5 --retry-all-errors "$pak_url" --output "$pak_archive"
+if ! pull_token=$(curl --proto '=https' --tlsv1.2 \
+    --fail --show-error --silent --retry 5 --retry-all-errors \
+    "${pak_registry}/token?scope=repository:${pak_repository}:pull" | jq -er '.token'); then
+  pak_fail "Could not get an anonymous GHCR pull token for ${pak_repository}."
+fi
+if ! curl --proto '=https' --proto-redir '=https' --tlsv1.2 \
+    --fail --show-error --silent --location \
+    --retry 5 --retry-all-errors \
+    --header "Authorization: Bearer ${pull_token}" \
+    "$pak_url" --output "$pak_archive"; then
+  pak_fail "Could not download ${pak_file} from ${pak_url}."
+fi
 printf '%s  %s\n' "$pak_sha256" "$pak_archive" | sha256sum --check --strict
 
 R_LIB_FOR_PAK="$pak_library" PAK_ARCHIVE="$pak_archive" \
