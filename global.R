@@ -318,6 +318,10 @@ DDL <- list(
 # independent of Google Fonts or another network service.
 rubik_stack <- bslib::font_collection(
   "Rubik", "system-ui", "-apple-system", "Segoe UI", "Roboto", "Helvetica Neue", "Arial", "sans-serif")
+# The same stack as one CSS font-family string for plotly. A bare "Rubik" made
+# every chart fall back to the browser's serif default wherever Rubik is not
+# installed locally.
+PLOT_FONT <- "Rubik, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif"
 app_theme <- bs_theme(version = 5, bg = "#fffdf6", fg = DDL$ink,
   primary = DDL$rust, secondary = DDL$goldfinch, success = DDL$sing, info = DDL$call,
   warning = DDL$goldfinch, danger = DDL$rust2,

@@ -39,12 +39,12 @@ server <- function(input, output, session) {
     grid <- if (dark) "rgba(239,231,214,0.09)" else "rgba(43,39,34,0.07)"; zero <- if (dark) "rgba(239,231,214,0.20)" else "rgba(43,39,34,0.14)"
     lin <- if (dark) "#3a3328" else "#e3d9c4"; legc <- if (dark) "#cabfa8" else "#4a443c"
     p %>% plotly::layout(paper_bgcolor = "rgba(0,0,0,0)", plot_bgcolor = "rgba(0,0,0,0)",
-      font = list(color = ink, family = "Rubik"),
+      font = list(color = ink, family = PLOT_FONT),
       xaxis = list(gridcolor = grid, zerolinecolor = zero, linecolor = lin),
       yaxis = list(gridcolor = grid, zerolinecolor = zero, linecolor = lin),
       legend = list(bgcolor = "rgba(0,0,0,0)", orientation = "h", y = -0.2, font = list(color = legc)),
       margin = list(l = 55, r = 30, t = 48, b = 44),
-      hoverlabel = list(bgcolor = if (dark) "rgba(38,33,27,0.97)" else "rgba(43,39,34,0.95)", bordercolor = "#e8a317", font = list(color = "#fff", family = "Rubik", size = 13))) %>%
+      hoverlabel = list(bgcolor = if (dark) "rgba(38,33,27,0.97)" else "rgba(43,39,34,0.95)", bordercolor = "#e8a317", font = list(color = "#fff", family = PLOT_FONT, size = 13))) %>%
       plotly::config(displayModeBar = FALSE, responsive = TRUE)
   }
   note_plot <- function(msg, icon = "\U0001F426") plotly::plot_ly(type="scatter", mode="markers") %>%
