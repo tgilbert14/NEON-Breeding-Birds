@@ -197,6 +197,11 @@ body {
 [data-bs-theme="dark"] .tab-intro .bi,
 [data-bs-theme="dark"] .chart-hint .bi { color: var(--goldfinch) !important; }
 [data-bs-theme="dark"] .chart-insight { background: linear-gradient(180deg, #2e2820 0%, var(--paper) 100%) !important; }
+/* --pine turns into the cream text colour in dark mode, and the Overview doors
+   paint their background with it under white text: keep the doors dark. */
+[data-bs-theme="dark"] .home-btn { background: #2e2820; border-color: #3d352a; }
+[data-bs-theme="dark"] .home-btn:hover { background: #3a3024; }
+[data-bs-theme="dark"] .home-btn small { color: #cabfa8 !important; }
 [data-bs-theme="dark"] .form-control,
 [data-bs-theme="dark"] .form-select,
 [data-bs-theme="dark"] .selectize-input,
@@ -439,6 +444,11 @@ body {
 /* keep the temp radios from pushing a giant bottom margin in the bar */
 .tb-temp .form-group, .tb-temp .shiny-input-container { width:auto; margin:0; }
 .tb-temp .shiny-options-group { display:flex; align-items:center; gap:2px; margin:0; }
+/* Bootstrap's radio-group rule lifts the options group by calc(-.15em - border)
+   and the inline-radio rule insets each label by 1.5em; both beat the two rules
+   around this one, which left the dots 2 px high and far from the thermometer. */
+.tb-temp .shiny-input-radiogroup.shiny-input-radiogroup label ~ .shiny-options-group { margin-top:0; }
+.tb-temp .shiny-options-group > label.radio-inline { padding:0 7px; }
 .tb-temp .radio, .tb-temp .radio-inline, .tb-temp .form-check {
   min-height:44px; display:inline-flex; align-items:center; margin:0 !important;
 }
@@ -458,7 +468,8 @@ body {
   .top-bar { padding:8px 2px 10px; }
   .tb-title, .tb-temp-lab, .tb-theme-lab, .tb-help-label { display:none; }
   .top-bar-actions { gap:6px; }
-  .tb-temp label, .tb-temp .form-check-label { padding:0 5px; }
+  .tb-temp label, .tb-temp .form-check-label,
+  .tb-temp .shiny-options-group > label.radio-inline { padding:0 5px; }
   .tb-help { width:44px; padding:0; font-size:0; }
   .tb-help .bi { font-size:16px; }
 }
@@ -482,7 +493,10 @@ body {
 .spw-sel { flex:1 1 280px; min-width:0; }
 .spw-sel label, .spw-sel .control-label { color:var(--ink); font-weight:600; font-size:13px; }
 .spw-surprise { min-height:44px; white-space:nowrap; }
-@media (max-width:560px) { .spw-row { flex-direction:column; align-items:stretch; } .spw-surprise { width:100%; } }
+/* In the stacked phone row the 280px basis would become a height and leave a
+   tall blank band between the picker and Surprise me. */
+@media (max-width:560px) { .spw-row { flex-direction:column; align-items:stretch; }
+  .spw-sel { flex:0 0 auto; } .spw-surprise { width:100%; } }
 
 /* ---- hero band: change-site + report links read as actions, not labels --- */
 .hero-title .hero-change, .hero-title .hero-report { font-size:12.5px; }
