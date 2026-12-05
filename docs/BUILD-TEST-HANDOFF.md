@@ -1,5 +1,93 @@
 # Breeding Birds build and test handoff
 
+## 2026-12-05 · [Claude] Refresh: the validator keeps the shared climate files (America/Phoenix)
+
+- **Failure:** refresh run
+  [47555756163](https://github.com/tgilbert14/NEON-Breeding-Birds/actions/runs/47555756163),
+  dispatched on `master` `a9928fb` at 11:47, built the candidate in 3 h 51 min
+  and failed 27 min into `validate_candidate`, at "Generate and independently
+  verify exact candidate", in `scripts/test_helpers.R`: `Error in if (nrow(s)
+  != 1L) return(NULL) : argument is of length zero` (`clim_card ->
+  climate_driver_test -> climate_setting`). The publisher was skipped, so the
+  review branch did not move.
+- **Cause:** "Materialize candidate in clean validator checkout" deletes
+  everything under `data/` and `data-sample/` and unpacks the producer
+  tarball (103 members). `data/climate.rds` and `data/driver_priors.csv`, the
+  suite's shared driver-card inputs (`a2993ca`), are committed and no refresh
+  script writes them. The candidate had neither, and `climate_load()`
+  returned `NULL`. The manifest and stamp writers had already passed on that
+  tree (125 manifest files instead of 127, 129 payload files instead of 131).
+  The publisher wipes and unpacks the same way, so a published candidate would
+  have deleted both files and the climate card with them. Every other
+  committed file under `data/` and `data-sample/` is produced, rebuilt by the
+  validator or written by the stamp writer (`bundle_schema.json` survives
+  because `bundle_bird_data.R` writes it).
+- **Reproduced:** the run's own `produced` artifact unpacked over `a9928fb` on
+  the Mac gives the same error.
+- **Change (`3b6ca52`, PR #17):** the validator refuses a producer tarball that
+  holds either file, restores both from the producer revision (`git restore
+  --source=HEAD --worktree`) and checks each against its committed blob. The
+  publisher refuses, with a run-summary line, a validated candidate in which
+  either file is missing or differs. `scripts/lib/shared_inputs.R` lists the
+  two files and holds one check (present, a regular file, git blob equal to
+  HEAD's) that `write_manifest.R`, `write_release_stamp.R` (write and verify
+  modes), `verify_manifest.R` and `verify_bundle.R` run; the two manifest
+  scripts also require both files in the manifest. `test_helpers.R` names the
+  missing climate record instead of failing inside the card,
+  `test_release_stamp.R` proves write mode refuses a changed or missing file,
+  and `test_pipeline_fixture.sh` points the check at the repository it copies
+  from (`BIRD_SHARED_INPUTS_REPO`). No published file changed (release
+  instance `sha256:52b80e47...`, 131 payload files).
+- **Commands and outcomes** (macOS, R 4.5.2 aarch64, 2026-12-05; the run's
+  three artifacts over `3b6ca52`, every command of the validator job except
+  where noted below): the materialize step restored both files byte-identical
+  to HEAD (SHA-256 `ef722321...` and `7c6b8111...`); `verify_raw_candidate.R`
+  passed; the derived-index rebuild ran twice with identical hashes; the stamp
+  wrote and verified `sha256:9730e9fd...` over 131 payload files;
+  `test_helpers.R` (207 checks), the privacy, environment, batching, parity,
+  oracle and stamp tests, `verify_bundle.R` (47 sites, 26,365 valid counts,
+  24,509 point-years, the same as `master`), `verify_manifest.R` (127 runtime
+  files), the boot one-liner (`CLIM` loaded for 47 sites),
+  `test_server_runtime.R`, `node --check`, `bash -n`, `git diff --check` and
+  `ci/boot.sh` passed. The release tarball holds both files (113 members). A
+  publisher dry run (member check, wipe, unpack, guard, `git add`; no commit,
+  no push) staged both at the blobs on `master`. `BOOT_PORT=7432 bash
+  ci/local.sh` on the branch passed in 5 min 32 s. Negative controls: each
+  guard and script failed by name on a deleted `climate.rds`, a one-byte
+  change to `driver_priors.csv`, a producer tarball holding `climate.rds`, and
+  a release tarball missing or altering either file.
+- **Could not run here:** `write_manifest.R` passed its shared-input checks and
+  stopped at its package gate (the Mac's geospatial packages are not the
+  pinned set). The committed manifest's package records and `node
+  ci/manifest.mjs fix` stood in for the prestamp and final manifests.
+  `verify_env_candidate.R` failed its exact comparison on the Mac (67 columns
+  over 47 sites differ by at most 1.1e-13 with the same NA pattern; this R
+  build has no long double) and passed with a 1e-12 copy; the exact oracle
+  passed in Actions on the same artifact. No NEON request, no token.
+- **Siblings (read only):** Small Mammal, Ground Beetle and Plant Phenology
+  build in the checkout and pack the whole `data/`; Mosquito's validator
+  removes only named producer files; Plant Diversity promotes named paths and
+  its publisher copies the whole validated `data/`. All five carry both files
+  through. Small Mammal (run 47537336561) and Plant Diversity (run
+  47556769286) passed after their climate files landed, with identical blobs
+  on their review branches. The December Mosquito and Ground Beetle passes
+  started before their climate commits and prove nothing about these files.
+- **Residual risks:** a deliberate update to either shared file must be
+  committed before `node ci/manifest.mjs fix`, because the restamp compares it
+  with HEAD. A new committed input that the producer does not write must be
+  added to `scripts/lib/shared_inputs.R` and to both workflow lists in the
+  same PR. This run's candidate differs from `master` only in
+  `meta$full_source_content_sha256` (all 47 site bundles and the demo) and the
+  matching receipt field: the bird tables, evidence projections, row counts
+  and verified totals are identical. The artifacts cannot say whether NEON's
+  full download or the producer's package set moved, and the next refresh
+  will publish such a provenance-only candidate unless it settles.
+- **Next action:** merge PR #17. Then a person deletes
+  `automation/breeding-birds-release-2026` (still `a94a31c`, superseded per
+  the 2026-12-04 entry) or points it at the new `master`, because a bot push
+  that changes workflow files there is refused (run 39691408336). Then
+  dispatch `refresh-data.yml` from `master`.
+
 ## 2026-12-04 · [Claude] CI: the suite `check` and `live` workflows (America/Phoenix)
 
 - **Change:** `ci.yml` and `post-deploy.yml` are replaced by the suite's
