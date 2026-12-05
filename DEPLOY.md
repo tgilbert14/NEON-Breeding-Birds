@@ -94,8 +94,8 @@ Before merging, require all of the following on the exact PR head:
   documentation changes.
 
 Open the candidate PR with a reviewer-authenticated GitHub session after the
-publisher reports the exact branch SHA. That PR event must start **Validate
-Breeding Birds**. Verify the successful check ran on that exact head SHA before
+publisher reports the exact branch SHA. That PR event must start the **check**
+workflow (`.github/workflows/check.yml`). Verify the successful check ran on that exact head SHA before
 merge. If automation updates an already-open candidate PR, approve its pending
 workflow runs, then verify the green checks belong to the new exact `headRefOid`.
 
@@ -109,9 +109,13 @@ Posit Connect Cloud watches `master`; merging the exact candidate is the app
 deploy. GitHub Pages serves `/docs` from `master`. Do not run a separate
 `rsconnect::deployApp()` or commit an `rsconnect/` directory.
 
-The Connect content must use this repository's `manifest.json`. Regenerate the
-independent schema-v3 payload stamp (the bundle remains schema v4) only in the
-pinned validator, in this exact non-cyclic sequence:
+The Connect content must use this repository's `manifest.json`. For a code, asset
+or cover change, `node ci/manifest.mjs fix` rewrites the schema-v3 payload stamp
+(the bundle remains schema v4) through `scripts/restamp_release.sh` and then the
+file checksums; commit `manifest.json`, `data/release_stamp.json` and
+`docs/release.json` with the change. The refresh validator and a package change
+regenerate the whole manifest in the pinned runtime, in this exact non-cyclic
+sequence:
 
 ```sh
 BIRD_MANIFEST_PHASE=prestamp Rscript --vanilla scripts/write_manifest.R
@@ -137,9 +141,10 @@ bash scripts/post_deploy_smoke.sh
 The smoke test requires the Pages and Connect semantic markers, not merely HTTP
 200 responses. Once the exact release instance is live it also requires a
 `<title>` on both surfaces and `<html lang="en">` on the app. The
-**Verify Breeding Birds production** workflow runs it on every push to `master`
-and every Monday at 14:30 UTC, so a Connect rollback between merges turns a
-scheduled run red. Also verify the Living Poster and app at desktop, tablet, and
+**live** workflow (`.github/workflows/live.yml`, through `ci/live.sh`) runs it on
+every push to `master` and opens or updates the issue "Production health:
+Breeding Birds live check failed" when it fails. It has no schedule; between
+merges the suite's uptime monitor watches the app. Also verify the Living Poster and app at desktop, tablet, and
 320–390 px mobile widths; keyboard focus; the single primary call to action; site
 selection; one supported-zero physical count and one supported-zero annual audit
 series; Bird Board valid-count detection frequency; the 2017–2024 cross-site
@@ -235,7 +240,7 @@ Pins that must move together:
   artifact names (`breeding-birds-produced-2026`, `breeding-birds-raw-evidence-2026`,
   `breeding-birds-env-evidence-2026`, `breeding-birds-release-2026`), the review
   branch `automation/breeding-birds-release-2026`, and the bot commit message;
-  the marker check in `.github/workflows/ci.yml`.
+  the marker check in `ci/test.sh`.
 - **Post-deploy checks**: `app_marker` and the stamp `release` / `doi` checks in
   `scripts/post_deploy_smoke.sh`.
 - **Documents**: this file (surface diagram, Release identity, review branch,

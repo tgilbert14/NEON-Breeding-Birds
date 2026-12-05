@@ -172,9 +172,17 @@ Rscript --vanilla -e "shiny::runApp('.', port = 7412, launch.browser = FALSE)"
 and open <http://127.0.0.1:7412>. The app fails closed: it stops at startup when
 `data/release_stamp.json` does not match the NEON product, release and DOI it was
 built for, and it refuses a site bundle from any other release or schema version.
-It never falls back to a live fetch or a partial roster. The CI gates run locally
-too, for example `Rscript --vanilla scripts/verify_bundle.R` and
-`Rscript --vanilla scripts/test_server_runtime.R`.
+It never falls back to a live fetch or a partial roster.
+
+Before you push, run the same checks CI runs:
+
+```sh
+bash ci/local.sh
+```
+
+If you changed a file the app publishes, or the cover, `node ci/manifest.mjs fix`
+rewrites the release stamp and updates the checksums in `manifest.json`.
+[`ci/README.md`](ci/README.md) explains each step.
 
 ## How it refreshes and deploys
 
@@ -186,11 +194,14 @@ too, for example `Rscript --vanilla scripts/verify_bundle.R` and
   `automation/breeding-birds-release-2026`. No workflow pushes to `master`.
 - **Deploy.** Posit Connect Cloud watches `master`. A person reviews the
   candidate and merges it; that merge is the deploy.
-  [`post-deploy.yml`](.github/workflows/post-deploy.yml) then checks the live app
-  and cover. [`DEPLOY.md`](DEPLOY.md) has the release procedure.
-- **CI.** [`ci.yml`](.github/workflows/ci.yml) runs the helper contracts, the
-  bundle verifier, the manifest and release-stamp checks, a server render and the
-  PDF report on every pull request.
+  [`live.yml`](.github/workflows/live.yml) then waits until the app and the
+  cover serve that commit's release stamp; a failure opens or updates a
+  production-outage issue. [`DEPLOY.md`](DEPLOY.md) has the release procedure.
+- **CI.** Every pull request has to pass one workflow,
+  [`check`](.github/workflows/check.yml): the helper contracts, the bundle
+  verifier, the release-stamp and manifest checks, a server render, the PDF
+  report, the synthetic release chain, and a start of the app.
+  [`ci/README.md`](ci/README.md) explains each step.
 
 Build and release evidence lives in
 [`docs/BUILD-TEST-HANDOFF.md`](docs/BUILD-TEST-HANDOFF.md).
@@ -207,6 +218,7 @@ data/                47 site bundles, derived indexes, source receipts and the r
 data-sample/         the SRER demo bundle
 docs/                cover page (GitHub Pages), science contract, build and test handoff
 scripts/             fetch, build, verify and test scripts used by the workflows
+ci/                  what the check and live workflows run (see ci/README.md)
 assets/              README screenshots (not deployed)
 manifest.json        the exact package list Connect Cloud installs
 DEPLOY.md            release and deploy procedure

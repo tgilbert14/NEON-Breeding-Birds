@@ -14,7 +14,7 @@ As of: 2026-10-26 · Version: `master` @ `67b3b39` (2026-10-21) · Stage: live; 
 |---|---|---|
 | Live app | https://019ee116-75d9-5940-8ccd-9b8c7afabce4.share.connect.posit.cloud/ (from `docs/index.html`) | TG-Data-Apps `monitoring/sites.tsv` |
 | Cover | https://tgilbert14.github.io/NEON-Breeding-Birds/ | |
-| Deployed revision | `67b3b39` (live receipt and marker match master, probe 2026-10-26) | `post_deploy_smoke` |
+| Deployed revision | `67b3b39` (live receipt and marker match master, probe 2026-10-26) | `live.yml` on each merge runs `post_deploy_smoke` until the live release stamp matches master |
 | NEON product | `DP1.10003.001` · `RELEASE-2026` · DOI `10.48443/v6hs-mx57` | the bundle meta |
 | Data through | July 2024 (RELEASE-2026 bird months end 2024-07) | the landing view (`NEON_DATA_SPAN`) |
 | Review branch | `automation/breeding-birds-release-2026` at `33b6db8`: run 40349960545's validated candidate, merged into PR #8; delete after #8 merges (issue #10) | `gh api repos/tgilbert14/NEON-Breeding-Birds/compare/master...automation/breeding-birds-release-2026` |
@@ -26,7 +26,7 @@ As of: 2026-10-26 · Version: `master` @ `67b3b39` (2026-10-21) · Stage: live; 
 ## Now (P1: blocks a ship, a refresh, a demo or a user)
 
 - [ ] Merge PR #8 once its exact-head CI is green · owner `Tim` · evidence PR #8 checks
-- [ ] After the merge, confirm Connect and Pages show PR #8's release instance and markers · owner `Tim` · evidence `post-deploy.yml`
+- [ ] After the merge, confirm Connect and Pages show PR #8's release instance and markers · owner `Tim` · evidence `live.yml`
 
 ## Next (P2: real, not urgent)
 
