@@ -89,6 +89,14 @@ server <- function(input, output, session) {
     nvis=0, nopp=0, label=NULL, site=NULL, sp=NULL, ctx=NULL, is_demo=FALSE, grid=NULL, pendingSite=NULL)
   empty_board <- bird_empty_board
 
+  # chao2_points(), site_coverage() and bird_accum() each rebuild the incidence
+  # support from the whole detection ledger (1.6 to 2.4 s apiece at SRER), and the
+  # Overview and Community outputs called them seven times per site. Compute each
+  # once per loaded site and share it; the helpers and their results are unchanged.
+  site_chao2 <- reactive(chao2_points(rv$obs, rv$visits))
+  site_cov <- reactive(site_coverage(rv$obs, rv$visits))
+  site_accum <- reactive(bird_accum(rv$obs, rv$visits))
+
   observe({ ch <- bird_state_choices(); updateSelectInput(session, "stateSel", choices = ch, selected = if ("AZ" %in% ch) "AZ" else NULL) })
   # State cascade. When a map dot or browse-list card was tapped, rv$pendingSite
   # holds the picked site so the dropdowns snap to THAT site (not site #1 of the
@@ -440,7 +448,7 @@ server <- function(input, output, session) {
       if (is.null(caveat)) "" else paste0(" ", esc_html(caveat)))))
   })
   output$siteInsights <- renderUI({
-    brd <- rv$board; req(!is.null(brd)); ch <- chao2_points(rv$obs, rv$visits)
+    brd <- rv$board; req(!is.null(brd)); ch <- site_chao2()
     yrs <- range(rv$opportunity$year[rv$opportunity$supported %in% TRUE], na.rm=TRUE)
     yr_lab <- if (yrs[1]==yrs[2]) as.character(yrs[1]) else sprintf("%d–%d", yrs[1], yrs[2])
     if (!nrow(brd)) return(tags$ul(class="insight-list",
@@ -467,7 +475,7 @@ server <- function(input, output, session) {
     caveat <- read_as_one_caveat()
     if (!is.null(caveat)) pts <- c(pts, esc_html(caveat))
     if (!is.null(ch)) {
-      cov <- site_coverage(rv$obs, rv$visits)
+      cov <- site_cov()
       richness <- if (ch$unstable && is.finite(cov))
         sprintf("Observers detected <b>%d</b> species, and estimated incidence <b>coverage is %.0f%%</b> (the share of incidence probability represented by detected species). The Chao2 point does not lead here because %s, so read the measured support and uncertainty rather than a single projected number.", ch$S_obs, round(100 * cov), esc_html(ch$suppressed_reason))
       else
@@ -480,27 +488,27 @@ server <- function(input, output, session) {
 
   # ---- Community ----
   output$accumPlot <- renderPlotly({
-    ac <- bird_accum(rv$obs, rv$visits); if (is.null(ac)) return(note_plot("Not enough valid six-minute counts for an accumulation curve"))
+    ac <- site_accum(); if (is.null(ac)) return(note_plot("Not enough valid six-minute counts for an accumulation curve"))
     plot_ly(ac, x=~counts, y=~richness, type="scatter", mode="lines", line=list(color=DDL$rust, width=3),
       fill="tozeroy", fillcolor="rgba(193,80,46,0.08)",
       hovertemplate="%{x} valid counts<br>%{y:.0f} species<extra></extra>") %>%
       plotly_theme(legend=FALSE) %>% plotly::layout(xaxis=list(title="Valid six-minute counts"), yaxis=list(title="Species detected"))
   })
   output$accumInsight <- renderUI({
-    ac <- bird_accum(rv$obs, rv$visits); req(!is.null(ac))
+    ac <- site_accum(); req(!is.null(ac))
     # wren's verdict: the final slope is Q1/T species per valid count, from the
     # same Chao2 incidence record as the Community panel.
-    ch <- chao2_points(rv$obs, rv$visits)
+    ch <- site_chao2()
     verdict <- if (!is.null(ch) && ch$S_obs > 0L) bird_accumulation_verdict(ch$Q1, ch$m) else NULL
     shape <- if (is.null(verdict)) "" else verdict$text
     insight_banner("graph-up", tone="pine", HTML(sprintf("By <b>%d</b> valid six-minute counts, <span class='ci-hero'>%.0f</span> species had been detected. %s This describes only the sampled curve, not what future counts would find.",
       ac$counts[nrow(ac)], ac$richness[nrow(ac)], shape)))
   })
   output$chaoBanner <- renderUI({
-    ch <- chao2_points(rv$obs, rv$visits); req(!is.null(ch))
+    ch <- site_chao2(); req(!is.null(ch))
     if (ch$S_obs == 0L) return(insight_banner("calculator", tone="gold", HTML(sprintf(
       "Across <b>%d valid six-minute counts</b>, no eligible non-flyover species were detected. Chao2 is <b>not estimable</b> from an all-zero incidence record; this is supported sampling evidence, not proof of ecological absence.", ch$m))))
-    cov <- site_coverage(rv$obs, rv$visits)
+    cov <- site_cov()
     ci_clause <- if (is.finite(ch$ci_lo) && is.finite(ch$ci_hi))
       sprintf("95%% CI %.0f–%.0f species; asymmetric log-normal interval", ch$ci_lo, ch$ci_hi) else
       "interval unavailable (insufficient singleton signal)"
