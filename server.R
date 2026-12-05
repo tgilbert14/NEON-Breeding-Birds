@@ -664,7 +664,8 @@ server <- function(input, output, session) {
         tile(r$n_points, "points"), tile(r$n_grids, "grids"),
         tile(dist_used, "finite distances used · 0–200 m"),
         tile(dist_outside, "finite distances outside 0–200 m"),
-        tile(ifelse(r$observer_support_complete, r$n_observers, paste0(r$n_observers, "*")), "observers represented"),
+        tile(ifelse(r$observer_support_complete, r$n_observers, paste0(r$n_observers, "*")),
+             if (identical(suppressWarnings(as.integer(r$n_observers)), 1L)) "observer represented" else "observers represented"),
         tile(paste0(r$distance_usable_pct, "%"), "usable distances")),
       if (!isTRUE(r$observer_support_complete))
         p(class="qc-cap-note", bs_icon("info-circle"),
