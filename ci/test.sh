@@ -71,6 +71,12 @@ BIRD_RELEASE_STAMP_MODE=verify BIRD_WRITE_PAGES_RELEASE=1 \
 # Every bundle against its independent oracle.
 Rscript --vanilla scripts/verify_bundle.R
 
+# The Atlas feed: data/annual_signals.rds against the Atlas's contract
+# neon-annual-signals-v1, then a rebuild from the committed bundles into a
+# temporary file that must be identical to it. If this fails, run
+# `Rscript --vanilla scripts/build_annual_signals.R` and commit the result.
+Rscript --vanilla scripts/test_annual_signals.R
+
 # The committed manifest: file checksums, pinned R, package provenance and the
 # geospatial pins, and the stamp's hash of its package records.
 Rscript --vanilla scripts/verify_manifest.R

@@ -396,10 +396,11 @@ jobs:
             Rscript --vanilla scripts/refresh_site_climate.R
             Rscript --vanilla scripts/build_cross_site.R
             Rscript --vanilla scripts/build_search_index.R
+            Rscript --vanilla scripts/build_annual_signals.R
           }
           derived=(
             data/site_index.rds data/site_climate.rds data/site_month_clim.rds
-            data/cross_site.rds data/search_index.rds
+            data/cross_site.rds data/search_index.rds data/annual_signals.rds
           )
           rebuild
           for path in "${derived[@]}"; do test -s "$path"; done

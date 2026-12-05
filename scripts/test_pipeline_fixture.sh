@@ -15,7 +15,7 @@ cd "$REPO"
 git ls-files --cached --others --exclude-standard | grep -v -e '^data/sites/' -e '^data-sample/' > "$WORK/tracked.txt"
 rsync -a --files-from="$WORK/tracked.txt" ./ "$ROOT/"
 mkdir -p "$ROOT/data/sites" "$ROOT/data-sample"
-rm -f "$ROOT/data/site_index.rds" "$ROOT/data/cross_site.rds" "$ROOT/data/search_index.rds"
+rm -f "$ROOT/data/site_index.rds" "$ROOT/data/cross_site.rds" "$ROOT/data/search_index.rds" "$ROOT/data/annual_signals.rds"
 cd "$ROOT"
 sha256() { if command -v sha256sum >/dev/null; then sha256sum "$@"; else shasum -a 256 "$@"; fi; }
 
@@ -47,11 +47,11 @@ echo "== raw oracle"
 Rscript --vanilla scripts/verify_raw_candidate.R
 echo "== derived builders, twice"
 rebuild() {
-  for s in build_site_index refresh_site_climate build_cross_site build_search_index; do
+  for s in build_site_index refresh_site_climate build_cross_site build_search_index build_annual_signals; do
     Rscript --vanilla "scripts/$s.R"
   done
 }
-derived=(data/site_index.rds data/site_climate.rds data/site_month_clim.rds data/cross_site.rds data/search_index.rds)
+derived=(data/site_index.rds data/site_climate.rds data/site_month_clim.rds data/cross_site.rds data/search_index.rds data/annual_signals.rds)
 rebuild
 sha256 "${derived[@]}" > "$WORK/derived.sha256"
 rebuild > /dev/null

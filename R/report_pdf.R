@@ -173,7 +173,8 @@ BPDF_QC_LABELS <- c(
   cluster = "Flock size unusual for the species",
   missing = "Distance unavailable on 25% or more of a species' detections",
   methodmissing = "Detection method unavailable",
-  loweffort = "Detected at an under-sampled point")
+  loweffort = "Detected at an under-sampled point",
+  retired = "Detected at a point counted only before 2018")
 BPDF_HOLD_LABELS <- c(
   orphan_detection_no_visit = "Detection with no matching visit",
   detection_on_unusable_visit = "Detection on a count that was not valid",
@@ -191,16 +192,17 @@ bpdf_label <- function(labels, key) {
 
 # bird_qc() per species, run on that species' rows only so each call prepares
 # a small table (the full table per species took ~50 s at SRER).
-bird_report_qc_summary <- function(obs, board, points = NULL) {
+bird_report_qc_summary <- function(obs, board, points = NULL, visits = NULL) {
   empty <- data.frame(key = character(), level = character(), n = integer(),
                       n_species = integer(), stringsAsFactors = FALSE)
   if (is.null(board) || !nrow(board) || is.null(obs) || !nrow(obs)) return(empty)
   unit_col <- if ("communityScientificName" %in% names(obs)) obs$communityScientificName else obs$scientificName
   by_sp <- split(seq_len(nrow(obs)), unit_col)
+  effort <- bird_point_effort(visits)   # once per report, not once per species
   rows <- list()
   for (sci in board$scientificName) {
     idx <- by_sp[[sci]]; if (is.null(idx)) next
-    q <- tryCatch(bird_qc(obs[idx, , drop = FALSE], sci, points), error = function(e) NULL)
+    q <- tryCatch(bird_qc(obs[idx, , drop = FALSE], sci, points, effort), error = function(e) NULL)
     for (f in q$flags)
       rows[[length(rows) + 1L]] <- data.frame(key = f$key, level = f$level, n = as.integer(f$n),
                                                sci = sci, stringsAsFactors = FALSE)
@@ -249,7 +251,7 @@ render_bird_report_pdf <- function(file, site, site_name, obs, held, visits, opp
   ch <- tryCatch(chao2_points(obs, visits), error = function(e) NULL)
   ac <- tryCatch(bird_accum(obs, visits), error = function(e) NULL)
   cov <- tryCatch(site_coverage(obs, visits), error = function(e) NA_real_)
-  qc <- bird_report_qc_summary(obs, board, points)
+  qc <- bird_report_qc_summary(obs, board, points, visits)
   hs <- bird_report_held_summary(held)
   prepared <- bird_prepare_obs(obs)
   elig <- eligible_breeding_detections(prepared)
@@ -285,10 +287,19 @@ render_bird_report_pdf <- function(file, site, site_name, obs, held, visits, opp
             gp = gpar(col = "#efe7d6", fontsize = 9))
   grid.lines(x = unit(c(0, BPDF$cw), "in"), y = bpdf_y(1.02), gp = gpar(col = BPDF$gold, lwd = 3))
   y <- 1.16
+  # How this site was sampled (effort audit, 2026-12-04): the yearly valid-count
+  # range joins the Support paragraph and the site's own dated notes from
+  # R/sampling_notes.R follow it; the network-wide notes go with the caveats.
+  notes <- sampling_notes_for(site, visits)
+  vc <- bird_valid_count_sentence(visits)
   y <- bpdf_para(sprintf(paste("Support: %s valid six-minute counts at %s points, including %s supported",
       "zeros (valid counts with no eligible detection). %s recorded counts were marked sampling",
-      "impractical; they are unavailable, not zero."),
-    bpdf_int(n_valid), bpdf_int(sb$n_points), bpdf_int(n_zero), bpdf_int(n_unavail)), y, 9.2, gapAfter = 0.10)
+      "impractical; they are unavailable, not zero.%s"),
+    bpdf_int(n_valid), bpdf_int(sb$n_points), bpdf_int(n_zero), bpdf_int(n_unavail),
+    if (is.null(vc)) "" else paste0(" ", vc$text)), y, 9.2, gapAfter = 0.04)
+  for (nt in notes$text[notes$site != "all" & (is.null(vc) | notes$text != vc$text)])
+    y <- bpdf_para(nt, y, 8.2, col = BPDF$ink2, bullet = TRUE, gapAfter = 0.01)
+  y <- y + 0.06
 
   top_freq <- if (nrow(board) && any(is.finite(board$detection_frequency)))
     board[which.max(board$detection_frequency), , drop = FALSE] else NULL
@@ -393,10 +404,6 @@ render_bird_report_pdf <- function(file, site, site_name, obs, held, visits, opp
     if (n_el) sprintf("%.1f%%", 100 * n_obs_d / n_el) else "n/a"), y, 9)
   y <- y + 0.04
 
-  y <- bpdf_h("Site design notes", y)
-  for (nt in bird_site_design_notes(site, visits)) y <- bpdf_para(nt, y, 8.8, bullet = TRUE, gapAfter = 0.03)
-  y <- y + 0.06
-
   y <- bpdf_h("Caveats", y)
   share <- tryCatch(bird_coarse_record_share(obs, held), error = function(e) NULL)
   protected <- if (!is.null(share) && share$k > 0L) paste(BIRD_PROTECTED_CAVEAT, sprintf(
@@ -404,7 +411,7 @@ render_bird_report_pdf <- function(file, site, site_name, obs, held, visits, opp
     bpdf_int(share$k), bpdf_int(share$n))) else BIRD_PROTECTED_CAVEAT
   cav <- c("Birds per count is a detection index, not abundance, density, or a population estimate.",
            "A species not detected was not necessarily absent: a non-detection is not absence.",
-           protected)
+           protected, notes$text[notes$site == "all"])
   if (!is.null(read_caveat)) cav <- c(cav, read_caveat)
   for (cv in cav) y <- bpdf_para(cv, y, 8.8, bullet = TRUE, gapAfter = 0.03)
   y <- y + 0.06

@@ -1,6 +1,7 @@
 suppressPackageStartupMessages(library(dplyr))
 source("R/bird_helpers.R")
 source("R/site_metadata.R")
+source("R/sampling_notes.R")
 
 n_checks <- 0L
 check <- function(ok, label) {
@@ -564,6 +565,29 @@ check(is.na(annual$eligible_birds[annual$year == 2022L]),
 check(annual$n_supported_zero_point_years[annual$year == 2020L] == 2L,
       "annual audit counts flyover-only and ordinary supported zeros")
 
+# Atlas feed (effort audit, 2026-12-04; contract neon-annual-signals-v1): long
+# rows per sampled year and signal, the index over every valid count, richness
+# rarefied to the smallest non-thin year, effort as a double, and no row for a
+# year whose only recorded count was marked impractical (2022 here).
+sig <- bird_annual_signals("FIXT", obs, opportunity, visits)
+sig_i <- sig[sig$signal == "bird_index", ]; sig_r <- sig[sig$signal == "bird_richness_rare", ]
+check(identical(names(sig), BIRD_ANNUAL_COLUMNS) && nrow(sig) == 4L &&
+        identical(sig_i$year, c(2020L, 2021L)) && identical(sig_i$effort, c(4, 3)) &&
+        isTRUE(all.equal(sig_i$value, annual$eligible_birds[1:2] / c(4, 3))) &&
+        !any(sig$thin) && identical(sig$note, rep("", 4L)) &&
+        all(sig_r$unit == "species expected in 3 valid counts") &&
+        sig_r$value[2] == annual$eligible_species[annual$year == 2021L] && sig_r$value[1] == 1,
+      "annual signals: per-count index, richness rarefied to the smallest non-thin year, no row for an unsampled year")
+# Extrapolation past the counts made (Chao et al. 2014, iNEXT's rule), worked by
+# hand. Y = 1,1,2,3 in T = 4 counts to t = 10: Q0 = 3/4 * 2^2 / 2 = 1.5, so
+# 4 + 1.5 * (1 - (1 - 2 / 8)^6) = 5.233. With no doubletons, Y = 1,1,1,3 to
+# t = 8: Q0 = 3/4 * 3 * 2 / 2 = 2.25, so 4 + 2.25 * (1 - 0.75^4) = 5.538.
+check(extrapolate_incidence(c(1, 1, 2, 3), 4, 10) == 5.2 && extrapolate_incidence(c(1, 1, 1, 3), 4, 8) == 5.5 &&
+        extrapolate_incidence(c(1, 1, 2, 3), 4, 4) == rarefy_incidence(c(1, 1, 2, 3), 4, 4) &&
+        extrapolate_incidence(c(2, 3, 4), 4, 12) == 3 && extrapolate_incidence(c(1, 1, 1), 1, 5) == 3 &&
+        is.na(extrapolate_incidence(c(1, 2), 4, 3)) && extrapolate_incidence(integer(), 4, 9) == 0,
+      "incidence extrapolation: worked values, joins rarefaction at t = T, no singletons adds nothing")
+
 # Point/map, method, and QC helpers share the same eligibility predicate.
 pt <- point_summary(obs, points, opportunity)
 check(pt$richness[pt$pointkey == "PLOT_A_02"] == 0L &&
@@ -605,9 +629,15 @@ expect_error(bird_prepare_held(bad_held), "unrecognized", "unknown held reason f
 check(!length(setdiff(BOARD_KEEP, names(board))), "Board export generates every declared column")
 qc_report <- bird_qc_report(obs, "Alpha avis", points)
 check(!length(setdiff(QC_KEEP, names(qc_report))), "QC export generates every declared column")
+grid_eff <- grid_species(obs, "PLOT_A", visits)
 grid_export <- data.frame(
-  scientificName = grid$scientificName, vernacularName = grid$vernacular,
-  eligible_birds = grid$birds, detections = grid$detections, primary_method = grid$method)
+  scientificName = grid_eff$scientificName, vernacularName = grid_eff$vernacular,
+  eligible_birds = grid_eff$birds, detections = grid_eff$detections, primary_method = grid_eff$method,
+  grid_valid_counts = grid_eff$grid_valid_counts, grid_birds_per_count = grid_eff$grid_birds_per_count,
+  grid_detection_frequency = grid_eff$grid_detection_frequency)
+check(identical(names(grid_export), GRIDCSV_KEEP) && all(grid_export$grid_valid_counts == 7L) &&
+        isTRUE(all.equal(grid_export$grid_birds_per_count, grid_export$eligible_birds / 7)),
+      "grid export carries the grid's valid counts and birds per count beside each count")
 check(!length(setdiff(GRIDCSV_KEEP, names(grid_export))), "grid export generates every declared column")
 audit_obs <- obs
 audit_held <- all_held_rows
@@ -842,9 +872,47 @@ check(ubq_board$ubiquity[ubq_board$scientificName == "Alpha avis"] == 0 &&
       "ubiquity counts only points sampled since 2018")
 ubq_notes <- bird_site_design_notes("DELA", ubq_visits)
 check(any(grepl("1 point here was last counted before 2018", ubq_notes, fixed = TRUE)) &&
-      any(grepl("closed this site at the end of 2025", ubq_notes, fixed = TRUE)) &&
+      any(grepl("ended field sampling here at the end of December 2025", ubq_notes, fixed = TRUE)) &&
       !any(grepl("before 2018", bird_site_design_notes("SRER", ubq_visits[2:3, ]), fixed = TRUE)),
-      "site design notes report the grid cut only where points were dropped")
+      "site notes report points counted only before 2018 only where there are some")
+
+# Sampling notes (effort audit, 2026-12-04): one table, one sentence a row,
+# every row sourced, labels short enough for a time-axis mark.
+check(identical(names(SAMPLING_NOTES), c("site", "start", "end", "kind", "label", "text",
+                                         "source_label", "source_url")) &&
+        inherits(SAMPLING_NOTES$start, "Date") && inherits(SAMPLING_NOTES$end, "Date") &&
+        all(SAMPLING_NOTES$kind %in% c("design", "gap", "site", "method")) &&
+        all(SAMPLING_NOTES$site %in% c("all", as.character(neon_sites$site))) &&
+        all(nchar(SAMPLING_NOTES$label) <= 40L) &&
+        all(lengths(strsplit(SAMPLING_NOTES$text, "\\s+")) <= 30L) &&
+        all(grepl("[.]$", SAMPLING_NOTES$text)) &&
+        !any(grepl("[.] [A-Z]", SAMPLING_NOTES$text)) &&
+        !any(grepl("\u2014", c(SAMPLING_NOTES$label, SAMPLING_NOTES$text))) &&
+        all(nzchar(SAMPLING_NOTES$source_label)) && all(grepl("^https://", SAMPLING_NOTES$source_url)) &&
+        all(is.na(SAMPLING_NOTES$end) | SAMPLING_NOTES$end >= SAMPLING_NOTES$start),
+      "sampling notes keep the shared schema: one sourced sentence a row, labels of 40 characters or fewer")
+check(setequal(SAMPLING_NOTES$site[SAMPLING_NOTES$source_label == "NEON issue log 25404"],
+               BIRD_GRID_CUT_2018$site) && nrow(BIRD_GRID_CUT_2018) == 14L,
+      "the 2018 grid-cut note goes to exactly the 14 sites that ran more than 10 grids")
+srer_notes <- sampling_notes_for("SRER")
+check(any(srer_notes$site == "all") && any(grepl("108 points in 12 grids", srer_notes$text, fixed = TRUE)) &&
+        !is.unsorted(as.numeric(srer_notes$start)) && !any(srer_notes$site %in% c("TOOL", "HARV")),
+      "a site's notes are the shared rows plus its own, in date order")
+eff_v <- data.frame(pointkey = rep(c("EFF_001_1", "EFF_001_2", "EFF_001_3"), each = 6),
+  year = rep(c(2016L, 2017L, 2018L, 2019L, 2020L, 2021L), 3),
+  valid_count = rep(c(TRUE, TRUE, TRUE, TRUE, FALSE, TRUE), 3), stringsAsFactors = FALSE)
+eff_v <- rbind(eff_v, data.frame(pointkey = "EFF_001_9", year = 2013L, valid_count = TRUE))
+eff_y <- bird_effort_by_year(eff_v)
+check(identical(eff_y$year, c(2013L, 2016L, 2017L, 2018L, 2019L, 2020L, 2021L)) &&
+        identical(eff_y$valid_counts, c(1L, 3L, 3L, 3L, 3L, 0L, 3L)) &&
+        identical(eff_y$thin, c(TRUE, FALSE, FALSE, FALSE, FALSE, TRUE, FALSE)) &&
+        identical(eff_y$marked_impractical, c(NA, NA, NA, NA, NA, 3L, 0L)) &&
+        attr(eff_y, "median_valid_counts") == 3 &&
+        !bird_effort_by_year(eff_v[eff_v$pointkey != "EFF_001_3", ])$thin[1],
+      "effort by year: thin is under half the median of counted years (exactly half is not); missed counts are unknown before 2020")
+eff_notes <- bird_generated_sampling_notes(eff_v)
+check(any(grepl("ranged from 1 to 3 in the 6 years counted from 2013 to 2021", eff_notes$text, fixed = TRUE)),
+      "the generated sentence states the yearly valid-count range and the years counted")
 
 # Audit 2026-10-18: both robust-scale QC flags were unreachable because MAD = 0
 # on integer-clumped data. These fixtures mirror the measured shapes so neither
@@ -862,24 +930,50 @@ flock_keys <- vapply(flock_qc$flags, function(f) f$key, character(1))
 check("cluster" %in% flock_keys && nrow(flock_qc$sets$cluster) == 1L &&
         flock_qc$sets$cluster$clusterSize == 200,
       "floored flock flag fires on a 200-bird flock of a singleton-counted species and not on pairs")
-srer_points <- data.frame(
-  pointkey = c(sprintf("SRER_018_%02d", 1:9), sprintf("SRER_020_%02d", 1:9),
-               sprintf("SRER_%03d_%02d", rep(1:10, each = 9), rep(1:9, 10))),
-  n_visits = c(rep(1, 18), rep(8, 90)), stringsAsFactors = FALSE)
-check(stats::mad(srer_points$n_visits) == 0, "SRER-shaped point effort has MAD = 0")
-effort_obs <- rbind(qc_row(3, "SRER_018_01", rep(1, 3), "Campylorhynchus brunneicapillus"),
-                    qc_row(9, "SRER_001_01", rep(1, 9), "Campylorhynchus brunneicapillus"))
-effort_qc <- bird_qc(effort_obs, "Campylorhynchus brunneicapillus", srer_points)
-effort_keys <- vapply(effort_qc$flags, function(f) f$key, character(1))
-check("loweffort" %in% effort_keys && nrow(effort_qc$sets$loweffort) == 3L &&
-        all(effort_qc$sets$loweffort$pointkey == "SRER_018_01"),
-      "floored under-effort flag fires on one-visit points against a site median of 8")
-even_points <- data.frame(pointkey = sprintf("EVEN_001_%02d", 1:9), n_visits = 8,
-                          stringsAsFactors = FALSE)
+# Point effort is judged against the years each point's plot was counted
+# (effort audit, 2026-12-04). A point missing most of its plot's counts is
+# under-sampled; a point counted only before 2018 gets an info note instead,
+# worded as NEON's grid cut only at the 14 sites that had one.
+pe_visits <- data.frame(
+  pointkey = c(rep("SRER_001_1", 4), "SRER_001_2", rep("SRER_002_1", 3), rep("SRER_003_1", 2)),
+  plotID = c(rep("SRER_001", 5), rep("SRER_002", 3), rep("SRER_003", 2)),
+  year = c(2019L, 2020L, 2021L, 2022L, 2019L, 2015L, 2016L, 2017L, 2019L, 2020L),
+  valid_count = TRUE, site = "SRER", stringsAsFactors = FALSE)
+pe <- bird_point_effort(pe_visits)
+check(identical(pe$n_expected[pe$pointkey == "SRER_001_2"], 4L) &&
+        pe$under_sampled[pe$pointkey == "SRER_001_2"] &&
+        !any(pe$under_sampled[pe$pointkey != "SRER_001_2"]) &&
+        identical(pe$pointkey[pe$retired], "SRER_002_1") && all(pe$grid_cut) &&
+        identical(pe$n_expected[pe$pointkey == "SRER_003_1"], 2L),
+      "point effort compares each point with its plot's counted years, and retires points last counted before 2018")
+pe_obs <- rbind(qc_row(2, "SRER_001_2", rep(1, 2), "Campylorhynchus brunneicapillus"),
+                qc_row(3, "SRER_002_1", rep(1, 3), "Campylorhynchus brunneicapillus"),
+                qc_row(4, "SRER_001_1", rep(1, 4), "Campylorhynchus brunneicapillus"))
+pe_qc <- bird_qc(pe_obs, "Campylorhynchus brunneicapillus", NULL, pe_visits)
+pe_keys <- vapply(pe_qc$flags, function(f) f$key, character(1))
+pe_detail <- vapply(pe_qc$flags, function(f) f$detail, character(1))
+check(identical(sort(pe_keys), c("loweffort", "retired")) &&
+        all(pe_qc$sets$loweffort$pointkey == "SRER_001_2") &&
+        all(pe_qc$sets$retired$pointkey == "SRER_002_1") &&
+        pe_qc$flags[[which(pe_keys == "retired")]]$level == "info" &&
+        grepl("1 point here was retired in NEON's 2018 grid cut, counted 2015 to 2017; fewer visits are by design.",
+              pe_detail[pe_keys == "retired"], fixed = TRUE) &&
+        grepl("SRER_001_2: 1 of 4", pe_detail[pe_keys == "loweffort"], fixed = TRUE),
+      "QC warns on a point missing its plot's counts and notes, not warns, on a grid-cut point")
+moab_v <- pe_visits; moab_v$site <- "MOAB"
+moab_qc <- bird_qc(pe_obs, "Campylorhynchus brunneicapillus", NULL, moab_v)
+check(any(vapply(moab_qc$flags, function(f) grepl("counted only 2015 to 2017 and not since", f$detail, fixed = TRUE), logical(1))) &&
+        !any(vapply(moab_qc$flags, function(f) grepl("grid cut", f$detail, fixed = TRUE), logical(1))),
+      "away from the 14 grid-cut sites the retired-point note does not claim the grid cut")
+even_v <- data.frame(pointkey = rep(sprintf("EVEN_001_%02d", 1:9), each = 8),
+                     year = rep(2017:2024, 9), valid_count = TRUE, stringsAsFactors = FALSE)
 even_qc <- bird_qc(qc_row(5, "EVEN_001_01", rep(1, 5), "Campylorhynchus brunneicapillus"),
-                   "Campylorhynchus brunneicapillus", even_points)
-check(!"loweffort" %in% vapply(even_qc$flags, function(f) f$key, character(1)),
-      "under-effort flag stays silent when every point has equal effort")
+                   "Campylorhynchus brunneicapillus", NULL, even_v)
+check(!any(c("loweffort", "retired") %in% vapply(even_qc$flags, function(f) f$key, character(1))),
+      "point-effort flags stay silent when every point has equal effort")
+check(!any(c("loweffort", "retired") %in% vapply(
+        bird_qc(pe_obs, "Campylorhynchus brunneicapillus", NULL, NULL)$flags, function(f) f$key, character(1))),
+      "without visits there is no point-effort flag")
 
 codebook <- bird_codebook()
 declared <- unique(c(SPCSV_KEEP, BOARD_KEEP, GRADIENT_KEEP, GRIDCSV_KEEP, REPORT_KEEP,
@@ -901,6 +995,120 @@ if (length(site_files) == 47L) {
   }, character(1))
   check(all(c("still rising", "levelling off", "nearly flat") %in% bands),
         "every non-flat accumulation band occurs across the 47 release bundles")
+}
+
+# Effort audit regressions (wren, 2026-12-04) on the committed RELEASE-2026
+# bundles: the measured sampling notes still match the data, the point-effort
+# flags no longer read the 2018 grid cut as under-sampling, and the map's grid
+# richness is rarefied. Skipped for synthetic fixtures and other releases.
+if (length(site_files) == 47L && identical(readRDS(site_files[1])$meta$release, "RELEASE-2026")) {
+  B <- setNames(lapply(site_files, readRDS), sub("[.]rds$", "", basename(site_files)))
+  V <- do.call(rbind, lapply(B, function(b) as.data.frame(b$visits)[, c("site", "plotID", "pointkey", "year", "valid_count")]))
+  ok <- V$valid_count %in% TRUE
+  per_year <- function(site, what = c("plotID", "pointkey")) {
+    what <- match.arg(what); v <- V[ok & V$site == site, , drop = FALSE]
+    tapply(v[[what]], v$year, function(x) length(unique(x)))
+  }
+  grids_pre <- vapply(names(B), function(st) { x <- per_year(st); x <- x[as.integer(names(x)) < 2018L]; if (length(x)) max(x) else 0L }, integer(1))
+  check(setequal(names(grids_pre)[grids_pre > 10L & !names(grids_pre) %in% c(
+          "ABBY", "BLAN", "DCFS", "DELA", "LAJA", "LENO", "NOGP", "SCBI", "SERC", "SOAP", "TOOL", "TREE")],
+        BIRD_GRID_CUT_2018$site),
+        "the grid-cut sites are the grid sites that counted more than 10 grids in a year before 2018")
+  for (i in seq_len(nrow(BIRD_GRID_CUT_2018))) {
+    st <- BIRD_GRID_CUT_2018$site[i]
+    g <- per_year(st, "plotID"); p <- per_year(st, "pointkey"); yr <- as.integer(names(g))
+    check(max(g[yr < 2018L]) == BIRD_GRID_CUT_2018$grids_before[i] &&
+            max(p[yr < 2018L]) == BIRD_GRID_CUT_2018$points_before[i] &&
+            max(g[yr >= 2018L]) == BIRD_GRID_CUT_2018$grids_after[i] &&
+            max(p[yr >= 2018L]) == BIRD_GRID_CUT_2018$points_after[i],
+          sprintf("%s grid-cut note matches the measured grids and points", st))
+  }
+  att20 <- tapply(!ok[V$year == 2020L], V$site[V$year == 2020L], sum)
+  val20 <- tapply(ok[V$year == 2020L], V$site[V$year == 2020L], sum)
+  check(setequal(names(val20)[val20 == 0L], names(BIRD_NO_VALID_2020)) &&
+          all(att20[names(BIRD_NO_VALID_2020)] == BIRD_NO_VALID_2020),
+        "the 2020 no-valid-count notes name exactly the sites and counts in the bundle")
+  yrs_valid <- function(st) sort(unique(V$year[ok & V$site == st]))
+  missed <- function(st, y) sum(!ok & V$site == st & V$year == y)
+  check(identical(yrs_valid("PUUM"), c(2018L, 2021L, 2024L)) &&
+          all(per_year("PUUM", "pointkey") == 15L) &&
+          !2023L %in% yrs_valid("DCFS") && missed("DCFS", 2023L) == 20L &&
+          !2023L %in% yrs_valid("LENO") && missed("LENO", 2023L) == 23L &&
+          !2022L %in% yrs_valid("YELL") && missed("YELL", 2022L) == 90L,
+        "PUUM, DCFS, LENO and YELL notes match the bundle")
+  tg <- per_year("TOOL", "pointkey"); sj <- per_year("SJER"); br <- per_year("BARR"); mb <- per_year("MOAB")
+  so <- per_year("SOAP"); lj <- per_year("LAJA")
+  check(all(tg[c("2017", "2018", "2019")] == 25L) && all(tg[c("2021", "2022", "2023", "2024")] == 20L) &&
+          all(sj[c("2017", "2018", "2019")] == 10L) && all(sj[c("2021", "2022", "2023", "2024")] == 8L) &&
+          all(br[c("2017", "2018", "2019")] == 8L) && br[["2022"]] == 6L && all(br[c("2021", "2023", "2024")] == 7L) &&
+          all(mb[c("2017", "2018", "2019")] == 10L) && all(mb[c("2020", "2021", "2022", "2023", "2024")] == 9L) &&
+          so[["2017"]] == 19L && so[["2019"]] == 15L && all(so[c("2023", "2024")] == 14L) &&
+          lj[["2017"]] == 18L && all(lj[as.character(2018:2023)] == 16L) && lj[["2024"]] == 13L,
+        "TOOL, SJER, BARR, MOAB, SOAP and LAJA notes match the measured points and plots")
+  tool_bouts <- with(V[ok & V$site == "TOOL", ], tapply(pointkey, year, function(x) max(table(x))))
+  check(all(tool_bouts[c("2017", "2018")] == 2L) && all(tool_bouts[as.character(c(2019L, 2021:2024))] == 1L),
+        "TOOL counted points up to twice a year in 2017 and 2018 and once a year from 2019")
+
+  # The old lifetime-visit rule (site median minus three robust scales) flagged
+  # all 18 points of HARV's two grids retired in 2018; the new rule flags none
+  # of them as under-sampled and notes them as retired by the grid cut.
+  harv_pts <- B$HARV$points
+  nv <- as.numeric(harv_pts$n_visits)
+  old_cut <- stats::median(nv) - 3 * max(stats::mad(nv), stats::IQR(nv) / 1.349, 0.5)
+  old_low <- harv_pts$pointkey[nv < old_cut]
+  harv_pe <- bird_point_effort(B$HARV$visits)
+  check(length(old_low) == 18L && all(sub("_[^_]*$", "", old_low) %in% c("HARV_024", "HARV_025")) &&
+          !any(harv_pe$under_sampled) && setequal(harv_pe$pointkey[harv_pe$retired], old_low) &&
+          all(harv_pe$grid_cut),
+        "HARV: the 18 points the old rule called under-sampled are retired grid-cut points, not under-sampled")
+  harv_sp <- names(sort(table(B$HARV$obs$communityScientificName[B$HARV$obs$pointkey %in% old_low &
+                                                                   B$HARV$obs$enters_incidence]), decreasing = TRUE))[1]
+  harv_qc <- bird_qc(B$HARV$obs, harv_sp, B$HARV$points, harv_pe)
+  harv_keys <- vapply(harv_qc$flags, function(f) f$key, character(1))
+  check("retired" %in% harv_keys && !"loweffort" %in% harv_keys &&
+          grepl("retired in NEON's 2018 grid cut, counted 2015 to 2017", harv_qc$flags[[which(harv_keys == "retired")]]$detail, fixed = TRUE),
+        "HARV QC notes the retired grids and raises no under-sampling warning")
+  all_pe <- do.call(rbind, lapply(names(B), function(st) { x <- as.data.frame(unclass(bird_point_effort(B[[st]]$visits))); x$site <- st; x }))
+  check(sum(all_pe$under_sampled) == 6L && setequal(unique(all_pe$site[all_pe$under_sampled]), c("BART", "OSBS")) &&
+          sum(all_pe$retired & all_pe$grid_cut) == 368L,
+        "network-wide, 6 points are under-sampled for their plots' years (BART, OSBS) and 368 grid-cut points are retired")
+
+  # Atlas feed: the app's eligibility and every valid count as denominator.
+  # The Atlas's own build read 9.31 at WREF 2024 (838 birds over 90 counts,
+  # above-species rows included) and 3.93 at TOOL 2018 (zero-detection counts
+  # left out); raw annual richness read TOOL flat (18 and 18) and HEAL 26 to 16.
+  sig_of <- function(st) bird_annual_signals(st, B[[st]]$obs, B[[st]]$opportunity, B[[st]]$visits)
+  val <- function(x, y, sg) x$value[x$year == y & x$signal == sg]
+  wref <- sig_of("WREF"); tool <- sig_of("TOOL"); heal <- sig_of("HEAL"); ster <- sig_of("STER")
+  # TOOL's 2020 counts were all marked impractical, so 2020 has no row. STER
+  # 2013 (5 valid counts, median 18) is thin: its 9 species in 5 counts (Q1 1,
+  # Q2 3) extrapolate to 9.1 expected in 18 counts, in the site's one unit.
+  check(abs(val(wref, 2024L, "bird_index") - 599 / 90) < 1e-12 && abs(val(tool, 2018L, "bird_index") - 179 / 50) < 1e-12 &&
+          val(tool, 2018L, "bird_richness_rare") == 13.8 && val(tool, 2021L, "bird_richness_rare") == 18.0 &&
+          val(heal, 2017L, "bird_richness_rare") == 23.4 && val(heal, 2018L, "bird_richness_rare") == 15.8 &&
+          !any(tool$year == 2020L) && !any(tool$thin) && all(tool$effort > 0) &&
+          all(ster$thin[ster$year == 2013L]) && !any(ster$thin[ster$year != 2013L]) &&
+          length(unique(B$STER$obs$communityScientificName[
+            B$STER$obs$enters_incidence %in% TRUE & B$STER$obs$year == 2013L])) == 9L &&
+          val(ster, 2013L, "bird_richness_rare") == 9.1 &&
+          length(unique(ster$unit[ster$signal == "bird_richness_rare"])) == 1L &&
+          grepl("Extrapolated from 5 to 18 valid counts", ster$note[ster$year == 2013L & ster$signal == "bird_richness_rare"],
+                fixed = TRUE),
+        "annual signals: WREF 2024 6.66 and TOOL 2018 3.58 birds per count; TOOL 13.8 to 18.0 and HEAL 23.4 to 15.8 rarefied species; STER 2013 thin and extrapolated to 9.1")
+  if (file.exists("data/annual_signals.rds")) {
+    committed <- readRDS("data/annual_signals.rds")
+    check(isTRUE(all.equal(committed[committed$site == "TOOL", ], tool, check.attributes = FALSE)),
+          "the committed annual signals match a fresh build for TOOL")
+  }
+
+  # Map: raw species per grid ranked the retired HARV_024 below HARV_001 (47 and
+  # 49); rarefied to the 27 counts of the retired grids it is the richer one.
+  hg <- bird_grid_summary(B$HARV$obs, B$HARV$visits)
+  h1 <- hg[hg$plotID == "HARV_001", ]; h24 <- hg[hg$plotID == "HARV_024", ]
+  check(h1$species_observed == 49L && h24$species_observed == 47L && all(hg$t_rarefied == 27L) &&
+          h1$species_rarefied == 36.3 && h24$species_rarefied == 47.0 && h24$retired && !h1$retired &&
+          h1$valid_counts == 90L && h24$valid_counts == 27L && h24$year_min == 2015L && h24$year_max == 2017L,
+        "HARV map richness is rarefied to 27 counts: HARV_024 47.0 against HARV_001 36.3")
 }
 
 cat(sprintf("OK: %d fail-closed bird science helper checks passed.\n", n_checks))

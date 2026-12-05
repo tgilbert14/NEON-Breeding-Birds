@@ -1079,33 +1079,7 @@ bird_cluster_read_caveat <- function(site, years, n_read, index_birds) {
           site, year_text, share)
 }
 
-# Survey-design notes from NEON's product issue log that change how a site's
-# record reads (wren's ruling). Processing fixes already corrected in the
-# release are not listed.
-bird_site_design_notes <- function(site, visits = NULL) {
-  notes <- character()
-  if (!is.null(visits) && all(c("pointkey", "year", "valid_count") %in% names(visits))) {
-    v <- visits[visits$valid_count %in% TRUE, , drop = FALSE]
-    if (nrow(v)) {
-      last <- tapply(v$year, v$pointkey, max)
-      early <- sum(last < BIRD_UBIQUITY_YEAR_MIN)
-      if (early > 0L) notes <- c(notes, sprintf(
-        "NEON cut the point-count grids per site from 15 to 10 from 2018; %d point%s here %s last counted before 2018, so ubiquity counts only the points sampled since 2018.",
-        early, if (early == 1L) "" else "s", if (early == 1L) "was" else "were"))
-    }
-  }
-  notes <- c(notes,
-    "COVID-19 restrictions reduced or cancelled some counts from 2020-03-23 to 2021-12-31.",
-    "Missed counts appear in the data only from 2020; earlier missed counts are simply absent.")
-  site_notes <- c(
-    TOOL = "Quarantine rules reduced counts here from 2020 to 2022.",
-    YELL = "Flooding from June to October 2022 limited access to counts here.",
-    SOAP = "NEON relocated this site's point-count plots, from 16 to 15.",
-    LAJA = "NEON relocated this site's point-count plots, from 16 to 13.",
-    DELA = "NEON closed this site at the end of 2025.")
-  if (site %in% names(site_notes)) notes <- c(notes, unname(site_notes[site]))
-  notes
-}
+# Survey-design notes now live in R/sampling_notes.R (sampling_notes_for()).
 
 # Sample-based species accumulation over valid physical six-minute counts, mean
 # over permutations. Repeated counts are explicit samples, not independent places.
@@ -1162,6 +1136,18 @@ rarefy_incidence <- function(Y, T, t) {                # E[species] in t of T oc
   if (is.na(t) || t < 1 || t > T) return(NA_real_)
   contrib <- ifelse(T - Y < t, 1, 1 - exp(lchoose(T - Y, t) - lchoose(T, t)))
   round(sum(contrib), 1)
+}
+# Expected species in t >= T occasions (Chao et al. 2014, the rule iNEXT uses):
+# S + Q0 * (1 - (1 - Q1 / (T * Q0 + Q1))^(t - T)), Q0 the Chao2 estimate of
+# species not yet seen. Equals the observed count at t = T. NA when t < T.
+extrapolate_incidence <- function(Y, T, t) {
+  Y <- suppressWarnings(as.integer(Y)); T <- suppressWarnings(as.integer(T)[1]); t <- suppressWarnings(as.integer(t)[1])
+  if (!is.finite(T) || !is.finite(t) || T < 1L || t < T || any(!is.finite(Y)) || any(Y < 1L) || any(Y > T))
+    return(NA_real_)
+  S <- length(Y); Q1 <- sum(Y == 1L); Q2 <- sum(Y == 2L)
+  Q0 <- if (Q2 > 0L) (T - 1) / T * Q1^2 / (2 * Q2) else (T - 1) / T * Q1 * (Q1 - 1) / 2
+  if (t == T || Q1 == 0L || Q0 <= 0) return(round(S, 1))
+  round(S + Q0 * (1 - (1 - Q1 / (T * Q0 + Q1))^(t - T)), 1)
 }
 coverage_incidence <- function(Y, T) {                 # sample completeness, 0–1
   U <- sum(Y); if (U == 0 || T < 2) return(NA_real_)
@@ -1380,21 +1366,236 @@ method_mix <- function(obs, sci) {
     dplyr::arrange(dplyr::desc(.data$n))
 }
 
-# every species detected at one grid (plotID) — powers the map click panel + CSV
-grid_species <- function(obs, plotid) {
+# Effort spent at one site in each year it has a recorded count: points with a
+# valid count, valid six-minute counts, and counts marked impractical (recorded
+# only from 2020, NA before). A thin year has fewer valid counts than half the
+# site's median over the years with any valid count; the Atlas feed and the
+# sampling view use this one floor.
+BIRD_THIN_SHARE <- 0.5
+BIRD_MISSED_RECORDED_FROM <- 2020L
+bird_effort_by_year <- function(visits) {
+  empty <- data.frame(year = integer(), points = integer(), valid_counts = integer(),
+                      marked_impractical = integer(), thin = logical(),
+                      stringsAsFactors = FALSE)
+  if (is.null(visits) || !nrow(visits) ||
+      !all(c("pointkey", "year", "valid_count") %in% names(visits))) return(empty)
+  year <- as.integer(visits$year)
+  valid <- visits$valid_count %in% TRUE
+  years <- sort(unique(year[!is.na(year)]))
+  if (!length(years)) return(empty)
+  out <- data.frame(
+    year = years,
+    points = vapply(years, function(y) length(unique(visits$pointkey[valid & year %in% y])), integer(1)),
+    valid_counts = vapply(years, function(y) sum(valid & year %in% y), integer(1)),
+    marked_impractical = vapply(years, function(y) sum(!valid & year %in% y), integer(1)),
+    stringsAsFactors = FALSE)
+  out$marked_impractical[out$year < BIRD_MISSED_RECORDED_FROM & out$marked_impractical == 0L] <- NA_integer_
+  med <- bird_effort_median(out$valid_counts)
+  out$thin <- out$valid_counts < BIRD_THIN_SHARE * med
+  attr(out, "median_valid_counts") <- med
+  out
+}
+bird_effort_median <- function(valid_counts) {
+  counted <- valid_counts[valid_counts > 0L]
+  if (!length(counted)) return(NA_real_)
+  stats::median(counted)
+}
+
+# The Atlas feed for one site (scripts/build_annual_signals.R, contract
+# neon-annual-signals-v1): one row per year with a valid count and signal.
+#   bird_index          eligible birds over the year's valid six-minute counts,
+#                       counts with no detection in the denominator
+#   bird_richness_rare  species incidence-rarefied over valid counts to the
+#                       site's smallest non-thin annual number of valid counts
+# A thin year keeps every value it can compute, with thin = TRUE and the reason
+# in note. A value that cannot be computed (richness in a thin year with fewer
+# counts than the site's rarefaction level; birds when an eligible detection
+# lacks a count) is NA on a row marked thin with a note saying why. A year whose
+# recorded counts were all marked impractical was not sampled and has no row.
+# effort is the year's valid counts, as a double.
+BIRD_ANNUAL_COLUMNS <- c("site", "year", "signal", "value", "unit", "effort", "effort_unit", "thin", "note")
+BIRD_ANNUAL_CONTRACT <- "neon-annual-signals-v1"
+bird_annual_signals <- function(site, obs, opportunity, visits) {
+  plural <- function(n, word) sprintf("%s %s%s", format(n, big.mark = ",", trim = TRUE), word,
+                                      if (n == 1) "" else "s")
+  raw <- bird_prepare_obs(obs)
+  ann <- annual_bird_summary(raw, opportunity, visits)   # validates the effort tables
+  ey <- bird_effort_by_year(visits)
+  if (is.null(ann) || !identical(as.integer(ann$year), ey$year) ||
+      !identical(as.integer(ann$n_valid_visits), ey$valid_counts))
+    stop(site, ": annual summary and valid-count effort disagree.", call. = FALSE)
+  med <- attr(ey, "median_valid_counts")
+  t_site <- suppressWarnings(min(ey$valid_counts[!ey$thin & ey$valid_counts > 0L]))
+  if (!is.finite(t_site) || t_site < 1L) stop(site, " has no non-thin counted year.", call. = FALSE)
+  # Incidence as in bird_incidence_support(): each species' distinct valid
+  # counts in the year (Y) over all of that year's valid counts (T).
+  sp <- eligible_breeding_detections(raw)
+  units <- if (nrow(sp)) sampling_count(sp) else character()
+  sp_year <- as.integer(sp$year)
+  if (!all(units %in% as.character(visits$survey_id[visits$valid_count %in% TRUE])))
+    stop(site, " has eligible detections without a valid count.", call. = FALSE)
+  # One unit per signal at a site: the richness unit names the site's t.
+  rich_unit <- sprintf("species expected in %d valid counts", t_site)
+  rows <- list()
+  for (k in seq_len(nrow(ey))) {
+    y <- ey$year[k]; T <- ey$valid_counts[k]
+    if (T == 0L) next   # every recorded count marked impractical: not sampled, no row
+    thin <- ey$thin[k]; in_y <- sp_year == y
+    base <- if (thin) sprintf("Thin year: %s, under half this site's median of %s.",
+                              plural(T, "valid count"), format(med, trim = TRUE)) else character()
+    birds <- ann$eligible_birds[k]
+    index_note <- base
+    if (is.na(birds))
+      index_note <- c(index_note, "Birds unavailable: an eligible detection lacks a usable count.")
+    n_one <- sum(sp$cluster_size_state[in_y] %in% "blank_read_as_one")
+    if (n_one > 0L)
+      index_note <- c(index_note, sprintf("%s with a blank cluster size count as one bird each.",
+                                          plural(n_one, "detection")))
+    Y <- if (any(in_y)) as.integer(tapply(units[in_y], sp$communityScientificName[in_y],
+                                          function(o) length(unique(o)))) else integer()
+    if (any(Y > T)) stop(site, " ", y, ": incidence exceeds the year's valid counts.", call. = FALSE)
+    rich_note <- base
+    # Only a thin year has fewer valid counts than t_site. Its richness is
+    # extrapolated to t_site so the value stays filled; the note says so and the
+    # row is thin, so nothing tests it.
+    rich <- if (!length(Y)) 0 else if (T >= t_site) rarefy_incidence(Y, T, t_site) else extrapolate_incidence(Y, T, t_site)
+    if (T < t_site)
+      rich_note <- c(rich_note, sprintf("Extrapolated from %d to %d valid counts, the level this site's richness is standardized to (Chao et al. 2014).",
+                                        T, t_site))
+    value <- c(birds / T, rich)
+    rows[[length(rows) + 1L]] <- data.frame(
+      site = site, year = as.integer(y), signal = c("bird_index", "bird_richness_rare"),
+      value = value,
+      unit = c("birds per valid six-minute count", rich_unit),
+      effort = as.numeric(T), effort_unit = "valid six-minute counts",
+      thin = thin | is.na(value),
+      note = c(paste(index_note, collapse = " "), paste(rich_note, collapse = " ")),
+      stringsAsFactors = FALSE)
+  }
+  if (!length(rows)) stop(site, " has no year with a valid count.", call. = FALSE)
+  out <- do.call(rbind, rows)
+  out <- out[order(out$year, out$signal, method = "radix"), BIRD_ANNUAL_COLUMNS, drop = FALSE]
+  rownames(out) <- NULL
+  out
+}
+
+# Per-point effort against the years its plot was in the design (wren's effort
+# audit, 2026-12-04: 168 of 261 points the old lifetime-visit rule flagged were
+# retired in NEON's 2018 grid cut). A plot is in the design in a year when any
+# of its points has a valid count; that year expects as many valid counts per
+# point as the most any point at the site got that year (two at two-bout sites,
+# one at grid sites). A point last counted before 2018 left the design; at the
+# sites in BIRD_GRID_CUT_2018 the 2018 grid cut retired it. One row per point
+# with a recorded visit.
+BIRD_UNDER_SAMPLED_SHARE <- 0.5
+bird_point_effort <- function(visits, site = NULL) {
+  if (inherits(visits, "bird_point_effort")) return(visits)
+  if (is.null(visits) || !nrow(visits) ||
+      !all(c("pointkey", "year", "valid_count") %in% names(visits))) return(NULL)
+  pk <- as.character(visits$pointkey)
+  plot <- if ("plotID" %in% names(visits)) as.character(visits$plotID) else sub("_[^_]*$", "", pk)
+  yr <- as.integer(visits$year); ok <- visits$valid_count %in% TRUE
+  if (is.null(site)) site <- if ("site" %in% names(visits)) as.character(visits$site[1]) else NA_character_
+  points <- sort(unique(pk), method = "radix")
+  plot_of <- plot[match(points, pk)]
+  by_point <- split(yr[ok], factor(pk[ok], levels = points))
+  n_valid <- vapply(by_point, length, integer(1), USE.NAMES = FALSE)
+  first <- vapply(by_point, function(y) if (length(y)) min(y) else NA_integer_, integer(1), USE.NAMES = FALSE)
+  last <- vapply(by_point, function(y) if (length(y)) max(y) else NA_integer_, integer(1), USE.NAMES = FALSE)
+  # The most valid counts any point got in each year: the counts a year expects.
+  year_max <- if (any(ok)) {
+    ppy <- table(paste(pk[ok], yr[ok], sep = "|"))
+    tapply(as.integer(ppy), as.integer(sub(".*[|]", "", names(ppy))), max)
+  } else integer()
+  active <- unique(data.frame(plot = plot[ok], year = yr[ok], stringsAsFactors = FALSE))
+  expected <- vapply(plot_of, function(g) {
+    ys <- active$year[active$plot == g]
+    if (!length(ys)) 0L else as.integer(sum(year_max[as.character(ys)]))
+  }, integer(1), USE.NAMES = FALSE)
+  retired <- !is.na(last) & last < BIRD_UBIQUITY_YEAR_MIN
+  out <- data.frame(
+    pointkey = points, plotID = plot_of, n_valid = n_valid, n_expected = expected,
+    first_year = first, last_year = last, retired = retired,
+    grid_cut = rep(site %in% BIRD_GRID_CUT_2018$site, length(points)),
+    under_sampled = !retired & expected > 0L & n_valid < BIRD_UNDER_SAMPLED_SHARE * expected,
+    stringsAsFactors = FALSE)
+  class(out) <- c("bird_point_effort", class(out))
+  out
+}
+
+bird_year_span <- function(y0, y1) if (y0 == y1) sprintf("in %d", y0) else sprintf("%d to %d", y0, y1)
+
+# Per-grid (plotID) effort and richness for the map: valid counts and the years
+# they span, eligible birds per valid count, and species richness rarefied to the
+# grid with the fewest valid counts, so a grid counted fewer years compares
+# fairly. A retired grid was last counted before 2018.
+bird_grid_summary <- function(obs, visits) {
+  if (is.null(visits) || !nrow(visits) ||
+      !all(c("plotID", "pointkey", "year", "valid_count", "survey_id") %in% names(visits))) return(NULL)
+  v <- visits[visits$valid_count %in% TRUE, , drop = FALSE]
+  grids <- sort(unique(as.character(v$plotID)), method = "radix")
+  if (!length(grids)) return(NULL)
+  # The same incidence as bird_incidence_support(), prepared once for the site:
+  # Y counts each species' distinct valid counts, T every valid count.
+  sp <- eligible_breeding_detections(obs)
+  if (is.null(sp)) sp <- data.frame(plotID = character(), survey_id = character(),
+                                    communityScientificName = character(), clusterSize = numeric(),
+                                    enters_index = logical(), stringsAsFactors = FALSE)
+  units <- if (nrow(sp)) sampling_count(sp) else character()
+  sp_grid <- as.character(sp$plotID)
+  rows <- lapply(grids, function(g) {
+    vg <- v[as.character(v$plotID) == g, , drop = FALSE]
+    in_g <- !is.na(sp_grid) & sp_grid == g
+    u <- units[in_g]
+    if (!all(u %in% as.character(vg$survey_id)))
+      stop(sprintf("grid %s has detections without a valid count", g), call. = FALSE)
+    Y <- if (length(u)) as.integer(tapply(u, sp$communityScientificName[in_g],
+                                          function(o) length(unique(o)))) else integer()
+    birds <- if (!length(u)) 0 else bird_birds_or_na(sp$clusterSize[in_g], sp$enters_index[in_g])
+    list(row = data.frame(plotID = g, valid_counts = nrow(vg),
+                          year_min = min(as.integer(vg$year)), year_max = max(as.integer(vg$year)),
+                          n_points = length(unique(as.character(vg$pointkey))),
+                          species_observed = length(Y), birds = birds,
+                          stringsAsFactors = FALSE),
+         Y = Y)
+  })
+  g <- do.call(rbind, lapply(rows, `[[`, "row"))
+  t <- min(g$valid_counts)
+  g$t_rarefied <- as.integer(t)
+  g$species_rarefied <- vapply(seq_along(rows), function(i)
+    rarefy_incidence(rows[[i]]$Y, g$valid_counts[i], t), numeric(1))
+  g$birds_per_count <- ifelse(g$valid_counts > 0, g$birds / g$valid_counts, NA_real_)
+  g$retired <- g$year_max < BIRD_UBIQUITY_YEAR_MIN
+  g
+}
+
+# every species detected at one grid (plotID) — powers the map click panel + CSV.
+# With the site's visits it also carries the grid's valid counts and each
+# species' birds per count and detection frequency over them.
+grid_species <- function(obs, plotid, visits = NULL) {
   sp <- eligible_breeding_detections(obs); sp <- sp[!is.na(sp$plotID) & sp$plotID == plotid, , drop = FALSE]
   if (!nrow(sp)) return(NULL)
-  sp %>% dplyr::group_by(.data$communityScientificName) %>%
+  out <- sp %>% dplyr::group_by(.data$communityScientificName) %>%
     dplyr::summarise(vernacular  = bird_community_vernacular(
                        dplyr::first(.data$communityScientificName),
                        .data$reportedScientificName, .data$reportedTaxonRank,
                        .data$reportedVernacularName),
                      detections  = dplyr::n(),
+                     detected_counts = dplyr::n_distinct(.data$survey_id),
                      birds       = bird_birds_or_na(.data$clusterSize, .data$enters_index),
                      method      = mode_chr(.data$methodCanonical),
                      .groups = "drop") %>%
     dplyr::rename(scientificName = "communityScientificName") %>%
     dplyr::arrange(dplyr::desc(.data$birds), dplyr::desc(.data$detections))
+  if (!is.null(visits) && all(c("pointkey", "valid_count") %in% names(visits))) {
+    vplot <- if ("plotID" %in% names(visits)) as.character(visits$plotID) else
+      sub("_[^_]*$", "", as.character(visits$pointkey))
+    n <- sum(visits$valid_count %in% TRUE & vplot == plotid)
+    out$grid_valid_counts <- as.integer(n)
+    out$grid_birds_per_count <- if (n > 0) out$birds / n else NA_real_
+    out$grid_detection_frequency <- if (n > 0) round(100 * out$detected_counts / n, 1) else NA_real_
+  }
+  out
 }
 
 # ---------------------------------------------------------------------------
@@ -1405,13 +1606,17 @@ grid_species <- function(obs, plotid) {
 # list them (clickable) and download a QC report. Thresholds grounded in BBS /
 # IMBCR / distance-sampling practice (Fauna review; see docs/neonize-playbook.md):
 #   high = almost certainly an error (vernacular drift; distance > 1 km)
-#   warn = worth a look (exact-0 / visual-far distance; solitary-species mega-cluster; under-effort points)
-#   info = a note (missing-distance share; flocking-species log-scale outliers)
+#   warn = worth a look (exact-0 / visual-far distance; solitary-species mega-cluster;
+#          points under-sampled for the years their plot was counted)
+#   info = a note (missing-distance share; flocking-species log-scale outliers;
+#          points counted only before 2018)
 # Flagged-far / large-cluster records are RETAINED for modelling (truncated only
 # at analysis, per Buckland) — a flag means "review", never "delete".
+# `points` is kept for older callers; the point-effort flags read `visits` (the
+# bundle's visits table, or a precomputed bird_point_effort()).
 # Returns list(flags = <list(level,title,key,n,detail)>, sets = <named list of data.frames>).
 # ---------------------------------------------------------------------------
-bird_qc <- function(obs, sci, points = NULL) {
+bird_qc <- function(obs, sci, points = NULL, visits = NULL) {
   out <- list(flags = list(), sets = list())
   d <- species_detail(obs, sci); if (is.null(d) || !nrow(d)) return(out)
   cols <- intersect(c("vernacularName","survey_id","pointkey","plotID","year","bout","observerDistanceRaw",
@@ -1510,28 +1715,43 @@ bird_qc <- function(obs, sci, points = NULL) {
   if (length(method_missing))
     add("info", "Detection method unavailable", "methodmissing", method_missing,
         "These rows lack a usable detection method. They do not enter breeding metrics and current bundles retain them in the held/site-audit ledger.")
-  # 8 — under-effort points (within-site robust MAD): low effort biases detection
-  if (!is.null(points) && all(c("n_visits","pointkey") %in% names(points)) && "pointkey" %in% names(d)) {
-    nv <- suppressWarnings(as.numeric(points$n_visits)); good <- is.finite(nv)
-    if (sum(good) >= 5) {
-      # Point effort is integer-clumped (most points share one visit count), so
-      # the raw MAD is 0 at 41 of 47 sites and an unfloored rule never fires.
-      # Floor the robust scale at the IQR-based sigma and half a visit.
-      smed <- stats::median(nv[good])
-      s_eff <- max(stats::mad(nv[good]), stats::IQR(nv[good]) / 1.349, 0.5)
-      if (is.finite(smed) && is.finite(s_eff)) {
-        low_pts <- points$pointkey[good & nv < smed - 3 * s_eff]
-        add("warn", "Detected at under-sampled point(s)", "loweffort", which(eligible & d$pointkey %in% low_pts),
-            sprintf("Some detections fall on points visited far less than the site norm (< %.1f visits vs a site median of %.0f; robust scale %.2f visits). Under-effort points under-detect species, biasing richness and any across-point comparison.", smed - 3 * s_eff, smed, s_eff))
-      }
+  # 8 and 9: point effort, judged against the years each point's plot was in the
+  # design (bird_point_effort()). Lifetime visits read NEON's 2018 grid cut as
+  # under-sampling, so a point last counted before 2018 gets an info note
+  # instead, and the rest are compared with the counts their plot's years expect.
+  pe <- if (!is.null(visits)) bird_point_effort(visits) else NULL
+  if (!is.null(pe) && nrow(pe) && "pointkey" %in% names(d)) {
+    pt_rows <- function(keys) which(eligible & d$pointkey %in% keys)
+    low <- pe[pe$under_sampled, , drop = FALSE]
+    low_rows <- pt_rows(low$pointkey)
+    if (length(low_rows)) {
+      hit <- low[low$pointkey %in% d$pointkey[low_rows], , drop = FALSE]
+      shown <- utils::head(hit, 3L)
+      add("warn", "Detected at under-sampled point(s)", "loweffort", low_rows,
+          sprintf("Some detections fall on points with fewer than half the valid counts expected for the years their plot was counted (%s%s). Under-sampled points under-detect species.",
+                  paste(sprintf("%s: %d of %d", shown$pointkey, shown$n_valid, shown$n_expected), collapse = "; "),
+                  if (nrow(hit) > 3L) sprintf("; %d more", nrow(hit) - 3L) else ""))
+    }
+    old <- pe[pe$retired, , drop = FALSE]
+    old_rows <- pt_rows(old$pointkey)
+    if (length(old_rows)) {
+      hit <- old[old$pointkey %in% d$pointkey[old_rows], , drop = FALSE]
+      n <- nrow(hit); span <- bird_year_span(min(hit$first_year), max(hit$last_year))
+      detail <- if (any(hit$grid_cut))
+        sprintf("%d point%s here %s retired in NEON's 2018 grid cut, counted %s; fewer visits are by design.",
+                n, if (n == 1L) "" else "s", if (n == 1L) "was" else "were", span) else
+        sprintf("%d point%s here %s counted only %s and not since; %s fewer visits than points counted since 2018.",
+                n, if (n == 1L) "" else "s", if (n == 1L) "was" else "were", span,
+                if (n == 1L) "it has" else "they have")
+      add("info", "Detected at points counted only before 2018", "retired", old_rows, detail)
     }
   }
   out
 }
 
 # every flagged detection for a species, across all flag types (the QC report CSV)
-bird_qc_report <- function(obs, sci, points = NULL) {
-  q <- bird_qc(obs, sci, points); if (!length(q$sets)) return(NULL)
+bird_qc_report <- function(obs, sci, points = NULL, visits = NULL) {
+  q <- bird_qc(obs, sci, points, visits); if (!length(q$sets)) return(NULL)
   do.call(rbind, c(q$sets, list(make.row.names = FALSE)))
 }
 
@@ -1573,7 +1793,8 @@ GRADIENT_KEEP <- c(
   "breeding_temp_c","n_realized_months","n_supported_realized_months",
   "count_months","count_months_lab","precip_annual_mm","n_precip_months",
   "n_complete_precip_years","env_year_min","env_year_max")
-GRIDCSV_KEEP <- c("scientificName","vernacularName","eligible_birds","detections","primary_method")
+GRIDCSV_KEEP <- c("scientificName","vernacularName","eligible_birds","detections","primary_method",
+                  "grid_valid_counts","grid_birds_per_count","grid_detection_frequency")
 REPORT_KEEP <- c(
   "row_type", "site", "release", "site_year_min", "site_year_max", "site_n_species",
   "site_n_points", "site_n_valid_counts", "site_n_supported_zero_counts",
@@ -1651,6 +1872,9 @@ BIRD_COL_DICT <- list(
   enters_index    = c("logical", "Detection-index predicate: enters_incidence AND cluster_size_state recorded or blank_read_as_one. Birds per count sums clusterSize over these rows and is NA wherever an enters_incidence row in scope is not also enters_index."),
   hold_reason     = c("category", "Why a source detection is held outside app metrics. NA denotes an auditable obs row; minute-specific values include incidental_outside_point_count, missing_point_count_minute, and invalid_point_count_minute. A count never causes a hold; invalid_cluster_size appears only in bundles built before the incidence/index split."),
   primary_method  = c("category", "Modal canonical detection channel across eligible non-flyover records for a species at the grid. NA = none recorded."),
+  grid_valid_counts = c("# valid physical counts", "Valid six-minute counts at the grid over every year it was counted: the effort behind the grid row's birds and detections."),
+  grid_birds_per_count = c("birds per valid count", "eligible_birds divided by grid_valid_counts: a detection index at the grid, not abundance. NA when any of the detections lacks a usable clusterSize."),
+  grid_detection_frequency = c("% valid physical counts", "Percentage of the grid's valid six-minute counts with an eligible detection of the species. Repeated counts are protocol samples, not independent places."),
   method          = c("category", "Modal canonical detection channel across eligible non-flyover records for the species."),
   index           = c("birds / point-count", "Detection index = sum(clusterSize, FLYOVERS EXCLUDED) / point-counts run. A relative detection index, NOT a population. Detectability differs by species. NA when any of the species' detections lacks a usable clusterSize (see detections_without_count)."),
   ubiquity        = c("% of points sampled since 2018", "Point detection footprint = % of the points with a valid count in or after 2018 (NEON cut the grids per site from 15 to 10 from 2018) where the species was detected in any year. Points last counted before 2018 are excluded from both parts."),
@@ -1679,7 +1903,7 @@ BIRD_COL_DICT <- list(
   distance_usable_pct = c("% eligible detections", "Percent of eligible detections with distance_state = observed."),
   opportunity_complete = c("logical", "TRUE when the metric used the explicit brd_perpoint-derived valid physical-count ledger, including supported-zero counts, rather than a detection-only legacy floor."),
   flag            = c("category", "Which data-quality review flag this row tripped (the flag's title). 'verify, not wrong'; flagged rows are RETAINED, never deleted."),
-  flag_key        = c("", "Machine key of the QC flag (vernacular / far / zero / visualfar / cluster / missing / methodmissing / loweffort)."),
+  flag_key        = c("", "Machine key of the QC flag (vernacular / far / zero / visualfar / cluster / missing / methodmissing / loweffort / retired). loweffort: the point has fewer than half the valid counts expected for the years its plot was counted. retired: the point was counted only before 2018."),
   flag_level      = c("category", "Severity of the QC flag: high (almost certainly an error) / warn (worth a look) / info (a note)."),
   n_species       = c("# species", "Observed biological-species richness at the site: distinct canonical binomial community units (= S_obs); subspecies never add richness. NEON publishes federally listed and sensitive species above species level at every site (state-listed too at HARV, BART and PUUM) and withholds some at GRSM, RMNP and YELL, so richness here is a minimum."),
   S_obs           = c("# species", "Observed biological-species richness: distinct canonical binomial community units detected. NEON publishes federally listed and sensitive species above species level at every site (state-listed too at HARV, BART and PUUM) and withholds some at GRSM, RMNP and YELL, so richness here is a minimum."),
@@ -1692,7 +1916,7 @@ BIRD_COL_DICT <- list(
   hill_q1         = c("# species", "Unstandardized plug-in Hill q1 = exp(Shannon) of the observed physical-count incidence frequencies. It is not rarefied, effort-robust, or detection-corrected."),
   hill_q2         = c("# species", "Unstandardized plug-in Hill q2 (inverse Simpson) of the observed physical-count incidence frequencies. It is not rarefied, effort-robust, or detection-corrected."),
   mean_detection_frequency = c("% valid physical counts", "Arithmetic mean across detected species of their valid-count detection_frequency within the stated analysis window; descriptive and not detection-corrected."),
-  mean_ubiquity   = c("% of supported points", "Arithmetic mean across detected species of their point detection footprint within the stated analysis window. It is effort- and detectability-dependent context, not occupancy."),
+  mean_ubiquity   = c("% of supported points", "Arithmetic mean across detected species of their point detection footprint within the stated analysis window. It rises at sites with few points counted many times and falls at sites with many points, so it does not compare sites; the gradient plots mean_detection_frequency instead. Not occupancy."),
   analysis_year_min = c("year", "Inclusive lower bound of the fixed cross-site bird analysis window (2017)."),
   analysis_year_max = c("year", "Inclusive upper bound of the fixed cross-site bird analysis window (2024)."),
   bird_year_min   = c("year", "Earliest year containing a valid physical bird count for this site within the fixed analysis window."),

@@ -86,13 +86,17 @@ On a phone the poster and every tab stack into one column:
   download.
 - **Across the continent.** A descriptive space-for-time comparison of the
   sites; precipitation appears only where a complete calendar year exists.
-- **Search.** Find which sites detected a species, or list the species detected
+- **Search.** Find which sites detected a species and on what share of their
+  valid counts, or list the species detected
   at more than a chosen number of sites and the sites whose rarefied richness is
   above a chosen value (2017 to 2024 counts).
 - **Species Profile.** QC flags you can open, the distance signature, detection
   methods and yearly support, with a species card you can save as a PNG.
-- **Map.** Each point-count grid across the site, sized by richness and colored
-  by the metric you choose. Tap a grid for the full list of birds detected there.
+- **Map.** Each point-count grid across the site, colored by birds per valid
+  count unless you pick species, which are rarefied to the grid with the fewest
+  valid counts. Grids last counted before 2018 get a dashed outline and their
+  years. Tap a grid for its valid counts, its years and the full list of birds
+  detected there.
 
   ![SRER Map tab: the point-count grids across the Santa Rita Experimental Range on a terrain basemap, colored by species richness](assets/highlight-map.jpg)
 
@@ -104,7 +108,7 @@ works panel and codebook. The full contract is
 
 | Number | What it is | Read it with |
 | --- | --- | --- |
-| Species | The number of different eligible bird species detected here across supported point counts. | A species can be present and still be missed, so observed richness is not a complete inventory. NEON publishes federally listed and sensitive species above species level at every site (state-listed too at HARV, BART and PUUM) and withholds some at GRSM, RMNP and YELL, so richness here is a minimum. |
+| Species | The number of different eligible bird species detected here across supported point counts; the tile names the years and valid counts behind it. | More years and counts find more species, so the total does not compare sites. A species can be present and still be missed, so observed richness is not a complete inventory. NEON publishes federally listed and sensitive species above species level at every site (state-listed too at HARV, BART and PUUM) and withholds some at GRSM, RMNP and YELL, so richness here is a minimum. |
 | Count points | The fixed spots where an observer stands and records every bird detected by sight or sound in a 6-minute count. | NEON returns to the same points each breeding season. NEON cut the grids per site from 15 to 10 from 2018. |
 | Birds per count | Average birds tallied in one 6-minute count: a detection index, not a population. | Loud, conspicuous species inflate it; quiet, skulking ones are undercounted, so it can't be compared between species as abundance. Flyovers are excluded. A missing cluster size is never read as zero birds; it leaves the index unavailable. At PUUM (2018, 2021 and 2024) NEON crews wrote a cluster size only for groups, so the index reads those blanks as one bird and says so. |
 | Point-counts run | The total number of 6-minute counts performed here. | A point counted twice in one year counts as two. This is the effort behind the birds per count average. |
@@ -113,7 +117,8 @@ works panel and codebook. The full contract is
 | Species accumulation | As valid physical counts accumulate, including supported counts with zero eligible detections, how many species are observed. | It describes only the sampled curve; it is not a future prediction or proof that every resident species was found. |
 | Rarefied richness | Richness rarefied to a common number of valid six-minute counts (incidence rarefaction; Colwell et al. 2012), from 2017 to 2024 counts only. | It standardizes count-sample size only. Completeness, detectability, repeated-place structure, biome, latitude and spatiotemporal sampling can still differ. It is a descriptive space-for-time comparison, not one site warming. |
 | Distance signature | Detections in each band from 0 to 200 m, divided by the band's area in hectares and by all valid visits: a relative area- and effort-standardized observation signature. | Not density or a fitted detection function. At least eight in-window distances are required to draw the bars. |
-| QC review flags | High, warn and info flags on a species' records. | Verify, not errors. Each flag opens the exact rows behind it and downloads them. |
+| QC review flags | High, warn and info flags on a species' records. | Verify, not errors. Each flag opens the exact rows behind it and downloads them. A point is under-sampled only when it has fewer than half the counts its plot's years expect; a point counted only before 2018 gets an info note, since NEON cut the grids per site from 15 to 10 that year. |
+| How this site was sampled | Valid counts per year at the site and its dated notes, each from NEON's issue log or measured in the bundle. | Opens from the map, the species annual table and the hero band. A thin year has under half the site's median valid counts. |
 
 **Effort and zeros.** A physical visit is `siteID + eventID + plotID + pointID`,
 and only a visit with `samplingImpractical == "OK"` enters a denominator. Each
@@ -122,6 +127,18 @@ eligible detection) stays in the denominator; an unavailable count is not survey
 support and never becomes a biological zero. Community metrics use detections
 from point-count minutes 1 to 6 with a known detection method; flyovers, minute 88
 incidentals, unknown minutes and unsafe names stay in the site audit export.
+
+**Atlas feed.** `data/annual_signals.rds` gives the Cross-Product Response Atlas
+one row per site, sampled year and signal, under the Atlas contract
+`neon-annual-signals-v1`: `bird_index` (eligible birds per valid six-minute
+count that year, zero-detection counts included) and `bird_richness_rare`
+(species expected in the site's smallest non-thin yearly number of valid
+counts), with the valid counts as effort. A year with under half the site's
+median valid counts is marked thin and keeps its value with a note; a year whose
+counts were all marked impractical has no row. The monthly refresh rebuilds it,
+`scripts/verify_bundle.R` re-derives it, and `ci/test.sh` fails if the committed
+file is not what the bundles build (the fix is
+`Rscript --vanilla scripts/build_annual_signals.R`).
 
 **Context layers.** Temperature, precipitation and green-up are context, not
 bird measurements. Breeding-season temperature has a usable value at 45 of 47

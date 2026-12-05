@@ -83,6 +83,33 @@ shiny::testServer(app_server, {
   }
   stopifnot(!is.null(output$topBar), !is.null(output$heroStats))
 
+  # Effort audit (2026-12-04): the hero names the years and valid counts behind
+  # the species total, the grid panel names its valid counts, the species table
+  # and the map link to the one sampling view, and that view carries the yearly
+  # effort table and sourced notes.
+  hero_html <- paste(as.character(output$heroStats), collapse = " ")
+  counted_years <- range(candidate$visits$year[candidate$visits$valid_count %in% TRUE])
+  stopifnot(grepl(sprintf("species detected, %d to %d, %s valid counts", counted_years[1], counted_years[2],
+                          fmt_int(rv$nvis)), hero_html, fixed = TRUE),
+            grepl("how this site was sampled", hero_html, fixed = TRUE),
+            !is.null(rv$grids), nrow(rv$grids) >= 1L, !is.null(output$map))
+  rv$grid <- rv$grids$plotID[[1]]
+  session$flushReact()
+  grid_html <- paste(as.character(output$gridPanel), collapse = " ")
+  stopifnot(grepl(sprintf("%s valid counts", fmt_int(rv$grids$valid_counts[[1]])), grid_html, fixed = TRUE))
+  if (length(usable))
+    stopifnot(grepl("How this site was sampled", paste(as.character(output$speciesProfile), collapse = " "), fixed = TRUE))
+  sampled_html <- paste(as.character(site_info_modal(rv$site, sampling_first = TRUE)), collapse = " ")
+  stopifnot(grepl("How this site was sampled", sampled_html, fixed = TRUE),
+            grepl("Marked impractical", sampled_html, fixed = TRUE),
+            grepl("Valid counts per year here ranged from", sampled_html, fixed = TRUE),
+            grepl("https://data.neonscience.org/data-products/DP1.10003.001", sampled_html, fixed = TRUE),
+            !grepl("Explore this site", sampled_html, fixed = TRUE))
+  other <- setdiff(c("TOOL", "SRER"), rv$site)[[1]]
+  other_html <- paste(as.character(site_info_modal(other)), collapse = " ")
+  stopifnot(grepl("Valid counts per year here ranged from", other_html, fixed = TRUE),
+            grepl("Explore this site", other_html, fixed = TRUE))
+
   # A fully sampled all-zero record is valid evidence. It must replace the prior
   # site's state atomically, stay navigable, and never print an NA Chao2 estimate.
   zero <- candidate
@@ -156,7 +183,8 @@ stopifnot(grepl("y=~relative_rate", server_source, fixed = TRUE),
           !grepl("scientificName = c(\"# SITE\"", server_source, fixed = TRUE),
           grepl("row_type = \"site_summary\"", server_source, fixed = TRUE),
           grepl("body[, REPORT_KEEP", server_source, fixed = TRUE),
-          grepl("eligible_birds\",\"detections", server_source, fixed = TRUE),
+          grepl("names(out) <- GRIDCSV_KEEP", server_source, fixed = TRUE),
+          all(c("eligible_birds", "detections", "grid_valid_counts", "grid_birds_per_count") %in% GRIDCSV_KEEP),
           grepl("distance_decay(rv$obs, sci, rv$opportunity, rv$visits, rv$nvis)",
                 server_source, fixed = TRUE))
 search_source <- paste(readLines("scripts/build_search_index.R", warn = FALSE), collapse = "\n")
