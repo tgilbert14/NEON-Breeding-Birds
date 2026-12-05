@@ -1,5 +1,78 @@
 # Breeding Birds build and test handoff
 
+## 2026-12-04 · [Claude] Polish: refresh bootstrap, suite registry, phone charts, poster route, README (America/Phoenix)
+
+- **Scope:** the December polish brief for Breeding Birds (prove it works, fix
+  what is broken, the refresh loop, simplify, polish, em dashes) plus the
+  repository addendum (README walkthrough with fresh screenshots, hygiene).
+  Branch `polish/2026-12-cleanup`, stacked on PR #8's head `adb3553`, so it
+  merges after #8. Source identity unchanged: `DP1.10003.001`, `RELEASE-2026`,
+  DOI `10.48443/v6hs-mx57`. No statistic, estimator, QC rule, data schema or
+  bundle changed.
+- **Refresh loop:** scheduled run
+  [46823937967](https://github.com/tgilbert14/NEON-Breeding-Birds/actions/runs/46823937967)
+  (2026-12-02) failed in `produce_candidate` at "Bootstrap checksum-pinned pak":
+  r-lib's stable index serves only the newest build, and pak 0.11.2 replaced
+  0.11.1 there on 2026-11-08, so the pinned URL returned 404. `2858bde` fetches
+  the same pinned 0.11.1 build from GHCR by its sha256 digest (anonymous pull
+  token); the checksum and the version check are unchanged. The fix reaches the
+  schedule only when it is on `master`.
+- **Review branch:** `automation/breeding-birds-release-2026` holds `a94a31c`
+  (2026-11-02, built by `master`'s pre-#8 producer from `67b3b39`; ahead 1,
+  behind 0, 53 files, provenance-only against `master`). PR #8 already carries
+  run 40349960545's validated candidate from the new producer, so this branch
+  is superseded: close it, do not merge it.
+- **App fixes:** Leaflet remove guard (`282618d`, the `_leaflet_pos` page error
+  on change site); ten-app suite registry in the footer and About (`9b24d94`);
+  Chao2, coverage and accumulation computed once per site (`7853594`, Community
+  11.6 s to about 2.6 s at SRER); no space before punctuation after inline tags
+  (`70ac724`); phone layouts for the top-species and distance charts
+  (`d315a07`); the full font stack in plotly (`90c4943`); phone picker row,
+  temperature toggle spacing and dark Overview doors (`b4e23fa`); the poster's
+  Atlas route wraps inside the poster at every width (`eb6d4bb`); "1 observer
+  represented" (`c6d7e08`).
+- **Release identity:** `88294c3` restamps the code-only payload change:
+  release instance `sha256:56d8a047...` becomes
+  `sha256:4ec4d48f7e76cd170d245498325fc8c60ad9e0153b88090a0be7e00c4e591f16`
+  over 126 payload files; receipts and the manifest's dependency contract are
+  unchanged; manifest.json gains seven new MD5s only (terra 1.8-50,
+  neonUtilities absent).
+- **Repo:** README rebuilt on the Small Mammal pattern with ten screenshots in
+  `assets/` (outside the manifest and the payload); `.gitignore` adds
+  `rsconnect/`, `.claude/settings.local.json`, `/scratch/`, `*.log`; the blank,
+  unreferenced `docs/og-image.png` removed; `docs/data-bundling-pattern.md`
+  points at this repo's real scripts and refresh flow.
+- **Commands and outcomes (macOS, R 4.5.2, 2026-12-04):** every CI gate run locally passes: parse of all R sources,
+  `node --check`, `bash -n`, `check_custom_message_handlers.mjs` (4 handlers),
+  `check_cover.mjs`; `scripts/test_helpers.R` 167 checks; privacy, environment
+  (helpers, batching, 47-site producer parity, oracle) and release-stamp tests;
+  stamp verify (`sha256:4ec4d48f...`, 126 payload files); `verify_bundle.R`
+  (47 sites, 26,365 valid counts with 66 supported zeros, 24,509 point-years);
+  `verify_manifest.R` (122 runtime files); offline source;
+  `test_server_runtime.R`; `test_report_pdf.R`; `test_pipeline_fixture.sh
+  character|double`; `git diff --exit-code` on generated paths. actionlint 1.7.12
+  reports only four shellcheck info/style notes on unchanged workflow lines.
+  Suite lint: 0 yellow, 1 red (L16, the playbook stub that PR #9 replaces). The
+  manifest was not regenerated locally (local packages differ from the pinned
+  runtime); CI regenerates it and requires the committed bytes.
+- **Browser walk (Playwright, Chromium):** SRER by map, PUUM by the browse list, HARV by the
+  State and Site menus, at 1440x900 and 375x812: every tab, zero page or console
+  errors, no horizontal overflow, the menus name the loaded site each time, all 11
+  downloads produce files (site audit 5.98 MB), the QC flag opens by keyboard and
+  its CSV holds 24 rows. Page title and `lang` present; release instance
+  `sha256:4ec4d48f...` in the head. Local cold load of SRER 12.0 s (6.3 s once
+  its preparation is cached); Community insights settle in about 2.8 s. The live
+  Connect app (still `master` `67b3b39`, release `sha256:243036a9...`) loaded SRER
+  in 25.8 s on desktop; its page has no title or `lang` yet (fixed by #8).
+- **Residual risks:** the GHCR fetch is proven locally, not yet inside Actions;
+  CI regenerates the manifest in its pinned runtime and must match the committed
+  bytes; the poster label now wraps to two lines at 1440 px by design.
+- **Next action:** Tim merges PR #8, then this PR once its exact-head CI is
+  green; the production smoke must then show release instance
+  `sha256:4ec4d48f...` on Pages and Connect. Close issue #10 and delete
+  `automation/breeding-birds-release-2026`, then dispatch `refresh-data.yml`
+  once to prove the GHCR bootstrap end to end (next scheduled run 2027-01-02).
+
 ## 2026-10-26 · Audit wave 2 finish: incidence/index split, PUUM read-as-one rule, wren's rulings, PDF report (America/Phoenix)
 
 - **Scope:** the finish ledger's Breeding Birds row (Tim, 2026-10-22): finish PR #8;
@@ -443,7 +516,7 @@ worktree based at `76437b8a6c5d9a7cb5b2832888044b179165a91c`.
   committed 46-site data and stale manifest still fail the new exact release gate
   at the roster check, as expected, until the official clean refresh lands.
 
-### 2026-07-28 official refresh checkpoint — Run 8
+### 2026-07-28 official refresh checkpoint · Run 8
 
 - Review implementation commit `f3c8447f969126dbebbd1d69edc50ea0cd310a0b`
   was pushed to `codex/birds-pass-7`. Manually dispatched workflow run
@@ -471,7 +544,7 @@ worktree based at `76437b8a6c5d9a7cb5b2832888044b179165a91c`.
   --check` passed. The next authoritative evidence is a fresh pinned R 4.5.2
   workflow run on the corrected exact head.
 
-### 2026-07-28 official roster checkpoint — Run 9
+### 2026-07-28 official roster checkpoint · Run 9
 
 - Schema correction commit `3f9340963fd930a67069d39b5461f73cd6c16ffd`
   was pushed to `codex/birds-pass-7`. Manually dispatched workflow run
@@ -499,7 +572,7 @@ worktree based at `76437b8a6c5d9a7cb5b2832888044b179165a91c`.
   science helpers, affected-file parsing, and `git diff --check` passed locally.
   An independent attribute audit found no analogous producer-side roster trap.
 
-### 2026-07-28 official evidence-order checkpoint — Run 10
+### 2026-07-28 official evidence-order checkpoint · Run 10
 
 - Roster correction commit `d8b92a290a86b74d2b24af301acef45385941e05`
   was pushed to `codex/birds-pass-7`. Manually dispatched workflow run
@@ -528,7 +601,7 @@ worktree based at `76437b8a6c5d9a7cb5b2832888044b179165a91c`.
   R 4.5.3. Independent review reproduced the old coupling and confirmed the repair;
   a fresh pinned R 4.5.2 official producer remains authoritative.
 
-### 2026-07-28/29 capacity and climate checkpoints — Runs 11–13
+### 2026-07-28/29 capacity and climate checkpoints · Runs 11–13
 
 - [Run 11](https://github.com/tgilbert14/NEON-Breeding-Birds/actions/runs/30413616743)
   (`24041e05e6c17ce7ae68b0b23e20921a3e3a6839`) completed the 47-site bird
@@ -554,7 +627,7 @@ worktree based at `76437b8a6c5d9a7cb5b2832888044b179165a91c`.
   temperature gradient. No temperature is imputed and the gradient reports 45 of
   47 sites.
 
-### 2026-07-29 official validated release — Run 14
+### 2026-07-29 official validated release · Run 14
 
 - [Run 14](https://github.com/tgilbert14/NEON-Breeding-Birds/actions/runs/30454799557)
   ran on exact reviewed head `2da56ee499c10064b47b468bd23330fba6b35892`.
