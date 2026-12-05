@@ -46,6 +46,9 @@ if (/tags\$(?:script|link|img)\([^\n]*https?:/i.test(ui)) {
 console.log("OK: " + seen + " message handlers and both static release markers passed.");
 NODE
 node scripts/check_cover.mjs
+# Every Shiny custom-message handler in www/ takes exactly one argument (a
+# handler with none stops the page's JavaScript when the server calls it).
+node scripts/check_custom_message_handlers.mjs
 
 # The numbers: helper maths, evidence privacy, the environment batch
 # producer and its oracle, and the release stamp contract.
