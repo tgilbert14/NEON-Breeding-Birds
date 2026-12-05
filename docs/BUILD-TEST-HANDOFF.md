@@ -12,11 +12,14 @@
 - **Refresh loop:** scheduled run
   [46823937967](https://github.com/tgilbert14/NEON-Breeding-Birds/actions/runs/46823937967)
   (2026-12-02) failed in `produce_candidate` at "Bootstrap checksum-pinned pak":
-  r-lib's stable index serves only the newest build, and pak 0.11.2 replaced
-  0.11.1 there on 2026-11-08, so the pinned URL returned 404. `2858bde` fetches
-  the same pinned 0.11.1 build from GHCR by its sha256 digest (anonymous pull
-  token); the checksum and the version check are unchanged. The fix reaches the
-  schedule only when it is on `master`.
+  `scripts/install_pinned_pak.sh` downloaded a fixed pak filename from r-lib's
+  rolling stable index, and pak 0.11.2 replaced 0.11.1 there on 2026-11-08, so
+  the URL returned 404 and every CI and refresh run since stopped at install.
+  `2858bde` first fetched the same 0.11.1 build from GHCR by digest (green in
+  Actions, run 47456934351). The lead's suite ruling of 2026-12-04 replaced
+  that: `2322159` lets `setup-r-dependencies` install pak (`pak-version:
+  stable`), as every sibling does, and removes the script and its two reverify
+  steps. The fix reaches the schedule only when it is on `master`.
 - **Review branch:** `automation/breeding-birds-release-2026` holds `a94a31c`
   (2026-11-02, built by `master`'s pre-#8 producer from `67b3b39`; ahead 1,
   behind 0, 53 files, provenance-only against `master`). PR #8 already carries
@@ -36,7 +39,10 @@
   `sha256:4ec4d48f7e76cd170d245498325fc8c60ad9e0153b88090a0be7e00c4e591f16`
   over 126 payload files; receipts and the manifest's dependency contract are
   unchanged; manifest.json gains seven new MD5s only (terra 1.8-50,
-  neonUtilities absent).
+  neonUtilities absent). `3d0a5ea` then promotes CI's regenerated manifest and
+  restamps (see "CI and the pinned runtime"): release instance
+  `sha256:3cb89bdd0e020f98e93837b2a3dce38279e6e8373e9abde071f05106a65e5598`,
+  same payload hash and receipts.
 - **Repo:** README rebuilt on the Small Mammal pattern with ten screenshots in
   `assets/` (outside the manifest and the payload); `.gitignore` adds
   `rsconnect/`, `.claude/settings.local.json`, `/scratch/`, `*.log`; the blank,
@@ -54,7 +60,10 @@
   reports only four shellcheck info/style notes on unchanged workflow lines.
   Suite lint: 0 yellow, 1 red (L16, the playbook stub that PR #9 replaces). The
   manifest was not regenerated locally (local packages differ from the pinned
-  runtime); CI regenerates it and requires the committed bytes.
+  runtime); CI regenerates it and requires the committed bytes. After
+  `3d0a5ea`: stamp verify (`sha256:3cb89bdd...`), `verify_manifest.R`,
+  `test_release_stamp.R`, `verify_bundle.R`, `test_server_runtime.R` and the
+  offline source check pass again.
 - **Browser walk (Playwright, Chromium):** SRER by map, PUUM by the browse list, HARV by the
   State and Site menus, at 1440x900 and 375x812: every tab, zero page or console
   errors, no horizontal overflow, the menus name the loaded site each time, all 11
@@ -64,38 +73,40 @@
   its preparation is cached); Community insights settle in about 2.8 s. The live
   Connect app (still `master` `67b3b39`, release `sha256:243036a9...`) loaded SRER
   in 25.8 s on desktop; its page has no title or `lang` yet (fixed by #8).
-- **CI on `44d5c95` (run 47456934351, cold cache):** the GHCR pak bootstrap
-  passed inside Actions, and so did every gate through the bundle verifier.
-  "Reverify release identity against generated manifest contract" failed
-  because the regenerated manifest no longer matched the committed one in three
-  places: shiny 1.15.0 from live CRAN (published 2026-11-20) instead of 1.14.0
-  from the dated lane, its new import watcher 0.2.0, and glue 1.8.1 with
-  `Built` 2026-12-01 instead of 2026-08-12 (Posit Package Manager rebuilt that
-  binary; same version). The file checksums all matched. setup-r lists live
-  CRAN after the 2026-07-15 RSPM lane, and pak installs the newest version of
-  a versionless direct package. `d5177bc` pins `shiny@1.14.0` in both
-  manifest-producing installs and rolls their two cache namespaces, the same
-  repair as the 2026-08-05 bslib drift. glue's rebuilt binary still changes the
-  manifest bytes, so CI stays red until the manifest and stamp are regenerated
-  in the pinned runtime. Connect installs from the committed manifest, so the
-  deploy itself is unaffected.
-- **Residual risks:** the manifest and stamp need one regeneration in the
-  pinned runtime (above), which replaces release instance `sha256:4ec4d48f...`;
-  the local walk ran on bslib 0.12.0 and plotly 4.12.1, while the deploy pins
-  0.11.0 and 4.12.0; the poster label now wraps to two lines at 1440 px by
-  design.
-- **Next action:** regenerate first. Dispatch `refresh-data.yml` on
-  `polish/2026-12-cleanup` (a full NEON fetch; the producer job allows up to
-  six hours); its validator writes the manifest and stamp in the pinned runtime
-  and uploads `breeding-birds-release-2026-<head sha>`, and it publishes
-  nothing when the data content key is unchanged. If that artifact
-  differs from the branch only in `manifest.json`, `docs/release.json` and
-  `data/release_stamp.json`, commit those three by explicit path and wait for
-  green exact-head CI; if anything under `data/` or `data-sample/` differs,
-  stop and review. Then Tim merges PR #8 and this PR together, and the
-  production smoke must show the regenerated release instance on Pages and
-  Connect. Close issue #10 and delete `automation/breeding-birds-release-2026`
-  (next scheduled refresh 2027-01-02).
+- **CI and the pinned runtime:** run 47456934351 (`44d5c95`, cold cache)
+  failed at "Reverify release identity against generated manifest contract":
+  setup-r listed live CRAN beside the 2026-07-15 snapshot, and pak took the
+  newest version of the versionless direct packages (shiny 1.15.0 from
+  2026-11-20 plus its new import watcher 0.2.0; rsconnect 1.12.0 as the
+  manifest writer). `d5177bc` pinned `shiny@1.14.0`; the lead's ruling rejects
+  reactive pins, so `d942099` reverts it, and `2322159` sets `cran:` to the
+  workflow's dated snapshot on all three setup-r steps (CI, refresh producer,
+  refresh validator) and rolls the three cache namespaces. The July snapshot
+  predates neonUtilities 4.0.2, the version the committed receipts record, so
+  the producer takes that tarball from CRAN's archive, as terra already comes;
+  a pak lockfile check on an empty library resolved all 45 producer and 99
+  validator packages from the snapshot, those pinned URLs, or R's own
+  recommended packages. Run 47462878916
+  (`2322159`) then installed cleanly and failed only at the identity check:
+  its manifest differed from the committed one in glue's `Built` (Posit
+  rebuilt the 1.8.1 binary on 2026-12-01) and in plotly 4.12.0's pak install
+  metadata, with no package added, removed or re-versioned. Under the ruling,
+  `3d0a5ea` promotes that manifest byte for byte and restamps; the only manifest
+  line the restamp changes is the checksum of `data/release_stamp.json`.
+  Connect installs from the committed manifest, so the deploy itself never
+  depended on CI's runtime.
+- **Residual risks:** the refresh producer's new install path (stable pak,
+  snapshot-only repos, neonUtilities 4.0.2 from the archive URL) has not run in
+  Actions yet; the local walk ran on bslib 0.12.0 and plotly 4.12.1, while the
+  deploy pins 0.11.0 and 4.12.0; the poster label now wraps to two lines at
+  1440 px by design.
+- **Next action:** Tim merges PR #8 and this PR once this PR's exact-head CI is
+  green (this branch carries #8's commits; #8 alone would turn `master` CI red
+  at the old pak bootstrap). The production smoke must then show release
+  instance `sha256:3cb89bdd...` on Pages and Connect. Close issue #10 and
+  delete `automation/breeding-birds-release-2026`, then dispatch
+  `refresh-data.yml` once to prove the producer install end to end (next
+  scheduled refresh 2027-01-02).
 
 ## 2026-10-26 · Audit wave 2 finish: incidence/index split, PUUM read-as-one rule, wren's rulings, PDF report (America/Phoenix)
 
