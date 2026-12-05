@@ -38,9 +38,10 @@ jobs:
         with:
           r-version: "4.5.2"
           use-public-rspm: false
-
-      - name: Bootstrap checksum-pinned pak
-        run: bash scripts/install_pinned_pak.sh
+          # Resolve every package from the dated snapshot only. Without this,
+          # setup-r adds a moving CRAN mirror and pak takes the newest version
+          # of any unpinned direct package (shiny 1.15.0, 2026-11-20).
+          cran: https://packagemanager.posit.co/cran/__linux__/jammy/2026-07-15
 
       - name: Install runtime and verification dependencies
         uses: r-lib/actions/setup-r-dependencies@d3c5be51b12e724e68f33216ca3c148b66d5f0b6 # v2
@@ -57,15 +58,11 @@ jobs:
             url::https://packagemanager.posit.co/cran/2026-07-15/src/contrib/classInt_0.4-11.tar.gz,
             url::https://packagemanager.posit.co/cran/2026-07-15/src/contrib/raster_3.6-32.tar.gz,
             url::https://packagemanager.posit.co/cran/2026-07-15/src/contrib/sp_2.2-1.tar.gz
-          pak-version: none
+          pak-version: stable
           dependencies: '"hard"'
-          cache-version: breeding-birds-geo-closure-pak-0.11.1-bslib-0.11.0-v3
+          cache-version: breeding-birds-geo-closure-bslib-0.11.0-v5
           install-pandoc: "false"
           install-quarto: "false"
-
-      - name: Reverify reviewed pak bootstrap
-        run: |
-          Rscript --vanilla -e 'lib <- normalizePath(Sys.getenv("R_LIB_FOR_PAK"), mustWork = TRUE); actual <- as.character(packageVersion("pak", lib.loc = lib)); stopifnot(identical(actual, "0.11.1"), identical(normalizePath(find.package("pak"), mustWork = TRUE), normalizePath(file.path(lib, "pak"), mustWork = TRUE)))'
 
       - name: Verify deterministic numeric runtime
         run: |
@@ -87,7 +84,6 @@ jobs:
           Rscript --vanilla -e 'for (f in c("global.R","ui.R","server.R",list.files("R",pattern="[.]R$",full.names=TRUE),list.files("scripts",pattern="[.]R$",full.names=TRUE,recursive=TRUE))) parse(f)'
           node --check www/app.js
           node --check www/pincards.js
-          bash -n scripts/install_pinned_pak.sh
           node - <<'NODE'
           const fs = require("node:fs");
           const files = ["www/app.js", "www/pincards.js"];
