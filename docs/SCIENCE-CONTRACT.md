@@ -229,7 +229,12 @@ source rows are conserved.
   2018; the numerator counts those points' detections in any year. The
   cross-site `mean_ubiquity` uses the points with a valid count in 2018-2024 and
   their detections across the 2017-2024 window, averaged over the species
-  detected at those points.
+  detected at those points. It rises at sites with few points counted many
+  times (STER, 9 points, 53.5%) and falls at sites with many points (CPER, 135
+  points, 20.1%), Spearman rho -0.70 against points per site, so the gradient no
+  longer plots it; it stays in the gradient CSV. The gradient's option is the
+  mean per-count detection frequency, `mean_detection_frequency` (rho -0.53
+  against points per site, still effort-dependent, labelled as context).
 - The climate gradient is descriptive. A Spearman rho is shown with a Bonett and
   Wright (2000) 95% interval, `tanh(atanh(rho) +/- 1.96 * sqrt((1 + rho^2 / 2) /
   (n - 3)))`, from 10 sites; with 6 to 9 sites (precipitation has 6) it carries
@@ -241,10 +246,65 @@ source rows are conserved.
   PUUM, and withholds some sensitive species at GRSM, RMNP and YELL (User Guide
   Rev G section 4; issue log 38204 and 78908). The page states this beside
   richness and Chao2, with the site's share of bird records above species level.
-- NEON issue-log design notes that change how a site reads (the 2018 grid cut,
-  COVID reductions, missed counts recorded only from 2020, TOOL quarantine, the
-  YELL flood, SOAP and LAJA plot relocations, DELA's closure) appear in "About
-  this site", above the annual table, and in the PDF report.
+- Sampling notes have one source, `SAMPLING_NOTES` in `R/sampling_notes.R`
+  (site or "all", start, end, kind, label of at most 40 characters, one sentence
+  of at most 30 words, source label and URL). Every row is NEON-documented (issue
+  log 16607, 17938, 25404, 67504, 67505, 106704, 106804, 110504) or measured in
+  the RELEASE-2026 bundles, and `scripts/test_helpers.R` re-measures the measured
+  rows: the 2018 grid cut at the 14 sites in `BIRD_GRID_CUT_2018` with each site's
+  most points in a year before and after; the 8 sites with no valid 2020 count;
+  TOOL's bouts and points; SJER, BARR and MOAB grid losses; PUUM's triennial
+  counts; DCFS and LENO 2023 and YELL 2022 with no valid count; SOAP and LAJA plot
+  counts. `sampling_notes_for(site, visits)` adds one generated sentence ("Valid
+  counts per year here ranged from X to Y ...") and, where points were last
+  counted before 2018, the ubiquity denominator note.
+- One view shows them: "About this site" doubles as "How this site was
+  sampled", with a yearly table (points counted, valid counts, counts marked
+  impractical, "not recorded" before 2020) and the site's notes with their
+  sources. The map caption, the species annual table and the hero band link to
+  it; thin years are grey there and in the species annual table. The PDF prints
+  the site's own notes under the Support paragraph (the yearly range joins that
+  paragraph) and the network-wide notes with the caveats.
+- Point-effort QC (`bird_point_effort()`, wren's effort audit 2026-12-04): a plot
+  is in the design in a year when any of its points has a valid count, and that
+  year expects as many valid counts per point as the most any point at the site
+  got. A point with fewer than half the counts its plot's years expect raises the
+  warn flag `loweffort`; a point last counted before 2018 raises the info flag
+  `retired` instead ("retired in NEON's 2018 grid cut, counted YYYY to 2017;
+  fewer visits are by design" at the 14 grid-cut sites, a plain "counted only
+  YYYY to YYYY and not since" elsewhere). The old rule, lifetime visits below the
+  site median minus three robust scales, flagged 261 points, 168 of them retired
+  before 2018; the new rule flags 6 (BART_025_7 and _8, four OSBS_005 points) and
+  notes 435 points counted only before 2018 (368 at the grid-cut sites).
+- The grid map colours by birds per valid count by default. Grid richness is
+  incidence-rarefied to the grid with the fewest valid counts (`bird_grid_summary()`),
+  labelled "species in t counts (rarefied)"; at HARV the retired HARV_024 reads
+  47.0 against HARV_001's 36.3 at t = 27, where raw species read 47 and 49.
+  Grids last counted before 2018 get a dashed outline and their years. The grid
+  CSV carries the grid's valid counts, birds per count and detection frequency.
+- The hero species tile names its span and effort (SRER: "species detected, 2017 to
+  2024, 738 valid counts"); the species search table shows the percentage of
+  valid counts with a detection in place of the raw number of counts.
+- The Atlas feed, `data/annual_signals.rds` (`scripts/build_annual_signals.R`,
+  `bird_annual_signals()`), meets the Atlas contract `neon-annual-signals-v1`:
+  a plain data frame of site, year, signal, value, unit, effort (a double),
+  effort_unit, thin and note, one row per site, sampled year and signal, with
+  the attributes contract, product, release, data_through (the latest valid
+  count, 2024-07-16), thin_rule and signals, and no build time. `bird_index` is
+  eligible birds over the year's valid counts, zero-detection counts included;
+  `bird_richness_rare` is the species expected in the site's smallest non-thin
+  annual number of valid counts, its unit naming that number ("species
+  expected in 18 valid counts" at STER). A thin year has fewer valid counts than
+  half the site's median over its counted years; its value stays filled, thin
+  is TRUE and note gives the reason. The 11 site-years whose recorded counts
+  were all marked impractical were not sampled and have no row (384 site-years
+  remain). STER 2013, the one thin year left, has 5 valid counts against 18, so
+  its richness cannot be rarefied to 18: it is extrapolated with Chao et al.
+  (2014), as iNEXT computes it, from 9 species (Q1 1, Q2 3) to 9.1, and its
+  note says so. `scripts/verify_bundle.R` re-derives the table without the
+  app's helpers, `scripts/test_annual_signals.R` (run by `ci/test.sh`) checks
+  the contract and that a rebuild from the committed bundles is identical, and
+  the refresh validator rebuilds it twice and compares the bytes.
 - A yearly species series is zero only for a surveyed year with no eligible
   detection. A year with no supported opportunity is `NA`/absent support.
 

@@ -3108,6 +3108,9 @@
     "data-sample/demo.rds": {
       "checksum": "b0d56a94dc23a107389b0dede57ec848"
     },
+    "data/annual_signals.rds": {
+      "checksum": "e32a2d6ca1d2f69a789467f796007bf3"
+    },
     "data/bundle_schema.json": {
       "checksum": "75e5c581e4db9e2eb6887857ab22e71a"
     },
@@ -3259,7 +3262,7 @@
       "checksum": "f08c76db7a55266fc991d10a75a21bb2"
     },
     "data/release_stamp.json": {
-      "checksum": "731c90660ce1411d5ec268d13d6a7870"
+      "checksum": "a522edbd27279c8f5910f8955f84cf1f"
     },
     "data/search_index.rds": {
       "checksum": "a93f309592586c3269a316697b60a913"
@@ -3418,28 +3421,31 @@
       "checksum": "132c66b817df99243d929eb81f820888"
     },
     "global.R": {
-      "checksum": "810fb5206baa980570e2b89c184ef2f7"
+      "checksum": "a38f803d19b368a0e5a503b97a08458c"
     },
     "R/bird_evidence_contract.R": {
       "checksum": "500a830abb447bb37ac104c7d362e555"
     },
     "R/bird_helpers.R": {
-      "checksum": "80f2f4eac4ae9ad303161efa15eb12b0"
+      "checksum": "d6b854c9bed65edfdec6cf0d45a2aefb"
     },
     "R/env_helpers.R": {
       "checksum": "5df19ace37023400a022985e9bc684dd"
     },
     "R/report_pdf.R": {
-      "checksum": "bc2f51e92404a495fd86fc05917ffb54"
+      "checksum": "b10f702c1a73dfae65c376d6898fd574"
+    },
+    "R/sampling_notes.R": {
+      "checksum": "3c10330d277369e735645c00f01dd04b"
     },
     "R/site_metadata.R": {
-      "checksum": "7b5db36b8a63e9276dc2c5eea54b5517"
+      "checksum": "5ae654cb9aad82eaa41f362fec27ef9d"
     },
     "server.R": {
-      "checksum": "baded19a226e1fd10b71c10a628f86e4"
+      "checksum": "f67bec439f445084fc08294e4dfe67b3"
     },
     "ui.R": {
-      "checksum": "4d64da34c2ee10ea573fed0aff6b612b"
+      "checksum": "c473d3e28213f402d430340da2a280f0"
     },
     "www/app.js": {
       "checksum": "9bd98cd765ab58918db03ebb9e15c492"

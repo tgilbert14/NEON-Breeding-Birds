@@ -72,6 +72,19 @@ rarefy_incidence_oracle <- function(Y, T, t) {
   )
   round(sum(contribution), 1)
 }
+# Incidence extrapolation to t > T counts (Chao et al. 2014, as iNEXT computes
+# it), for the Atlas feed's thin years.
+extrapolate_incidence_oracle <- function(Y, T, t) {
+  Y <- suppressWarnings(as.integer(Y))
+  T <- suppressWarnings(as.integer(T)[1])
+  t <- suppressWarnings(as.integer(t)[1])
+  if (!is.finite(T) || !is.finite(t) || T < 1L || t < T ||
+      any(!is.finite(Y)) || any(Y < 1L) || any(Y > T)) return(NA_real_)
+  S <- length(Y); Q1 <- sum(Y == 1L); Q2 <- sum(Y == 2L)
+  f0 <- if (Q2 > 0L) (T - 1) / T * Q1^2 / (2 * Q2) else (T - 1) / T * Q1 * (Q1 - 1) / 2
+  if (t == T || Q1 == 0L || f0 <= 0) return(round(S, 1))
+  round(S + f0 * (1 - (1 - Q1 / (T * f0 + Q1))^(t - T)), 1)
+}
 coverage_incidence_oracle <- function(Y, T) {
   Y <- suppressWarnings(as.integer(Y))
   T <- suppressWarnings(as.integer(T)[1])
@@ -143,7 +156,7 @@ assert(identical(sort(sub("[.]rds$", "", basename(env_files))), expected_sites),
        "Environment bundle roster is not exactly the RELEASE-2026 47-site roster.")
 
 required_files <- file.path(DATA, c(
-  "site_index.rds", "cross_site.rds", "search_index.rds", "site_climate.rds",
+  "site_index.rds", "cross_site.rds", "search_index.rds", "annual_signals.rds", "site_climate.rds",
   "site_month_clim.rds", "source_receipt.json", "environment_source_receipt.json",
   "release_stamp.json", "bundle_schema.json"
 ))
@@ -340,6 +353,9 @@ assert(all(vapply(index[integer_index_fields], is.integer, logical(1))),
 
 cross_oracle_base <- vector("list", length(expected_sites))
 names(cross_oracle_base) <- expected_sites
+annual_oracle_base <- vector("list", length(expected_sites))
+names(annual_oracle_base) <- expected_sites
+annual_last_valid <- stats::setNames(character(length(expected_sites)), expected_sites)
 
 for (site in expected_sites) {
   path <- file.path(SITES, paste0(site, ".rds"))
@@ -978,6 +994,24 @@ for (site in expected_sites) {
   window_species <- sort(names(taxon_groups), method = "radix")
   prewindow_only_species <- setdiff(lifetime_species, window_species)
 
+  # Annual Atlas feed inputs, per recorded year: valid counts, counts marked
+  # impractical, eligible birds (unavailable when any eligible detection lacks a
+  # count), per-species incidence over valid counts, and blanks read as one bird.
+  annual_years <- sort(unique(visit_year))
+  annual_oracle_base[[site]] <- lapply(annual_years, function(y) {
+    rows <- which(expected_eligible & visit_year[obs_visit_match] == y)
+    list(
+      year = as.integer(y),
+      T = as.integer(sum(expected_valid & visit_year == y)),
+      missed = as.integer(sum(!expected_valid & visit_year == y)),
+      birds = if (!length(rows)) 0 else if (all(expected_index[rows])) sum(obs$clusterSize[rows]) else NA_real_,
+      Y = if (length(rows)) as.integer(tapply(as.character(obs$survey_id[rows]),
+                                              as.character(obs$communityScientificName[rows]),
+                                              function(u) length(unique(u)))) else integer(),
+      read_as_one = as.integer(sum(obs_cluster_state[rows] == "blank_read_as_one")))
+  })
+  annual_last_valid[[site]] <- max(substr(as.character(visits$startDate[expected_valid]), 1L, 10L))
+
   cross_oracle_base[[site]] <- list(
     Y = incidence_y,
     row = data.frame(
@@ -1230,6 +1264,63 @@ assert(!anyDuplicated(search_keys) && identical(search_keys, expected_search_key
        identical(unique(search_sites$t_used), as.integer(t_common)),
        paste("Search index contains a lifetime/pre-window taxon, duplicated key,",
              "or inconsistent physical-count window support."))
+# The annual Atlas feed (scripts/build_annual_signals.R, contract
+# neon-annual-signals-v1), re-derived here without the app's helpers: a year
+# with no valid count has no row; thin is under half the site's median valid
+# counts over its counted years; richness is rarefied to the smallest non-thin
+# year, or extrapolated in a thin year with fewer counts; thin years keep a
+# filled value with a note.
+annual <- readRDS(file.path(DATA, "annual_signals.rds"))
+assert(identical(class(annual), "data.frame") &&
+       identical(vapply(annual, typeof, character(1)),
+                 c(site = "character", year = "integer", signal = "character", value = "double",
+                   unit = "character", effort = "double", effort_unit = "character",
+                   thin = "logical", note = "character")) &&
+       setequal(names(attributes(annual)), c("names", "class", "row.names", "contract", "product",
+                                             "release", "data_through", "thin_rule", "signals")) &&
+       identical(attr(annual, "contract"), "neon-annual-signals-v1") &&
+       identical(attr(annual, "product"), "DP1.10003.001") &&
+       identical(attr(annual, "release"), "RELEASE-2026") &&
+       identical(attr(annual, "data_through"), max(annual_last_valid)) &&
+       identical(sort(names(attr(annual, "signals"))), c("bird_index", "bird_richness_rare")),
+       "Annual signals have the wrong columns, types or contract attributes.")
+expected_annual <- do.call(rbind, lapply(expected_sites, function(site) {
+  yrs <- annual_oracle_base[[site]]
+  T <- vapply(yrs, function(x) x$T, integer(1))
+  med <- stats::median(T[T > 0L])
+  t_site <- min(T[T > 0L & T >= 0.5 * med])
+  do.call(rbind, lapply(yrs[T > 0L], function(x) {
+    rich <- if (!length(x$Y)) 0 else if (x$T >= t_site) rarefy_incidence_oracle(x$Y, x$T, t_site) else
+      extrapolate_incidence_oracle(x$Y, x$T, t_site)
+    data.frame(
+      site = site, year = x$year, signal = c("bird_index", "bird_richness_rare"),
+      value = c(x$birds / x$T, rich),
+      unit = c("birds per valid six-minute count", sprintf("species expected in %d valid counts", t_site)),
+      effort = as.numeric(x$T), thin = x$T < 0.5 * med | is.na(c(x$birds / x$T, rich)),   # an undefined value is thin
+      extrapolated = x$T < t_site,
+      read_as_one = x$read_as_one, stringsAsFactors = FALSE)
+  }))
+}))
+expected_annual <- expected_annual[order(expected_annual$site, expected_annual$year,
+                                         expected_annual$signal, method = "radix"), , drop = FALSE]
+assert(nrow(annual) == nrow(expected_annual) &&
+       identical(annual$site, expected_annual$site) &&
+       identical(annual$year, expected_annual$year) &&
+       identical(annual$signal, expected_annual$signal),
+       "Annual signals do not cover exactly one row per site, sampled year and signal.")
+assert(identical(annual$effort, expected_annual$effort) &&
+       identical(annual$thin, expected_annual$thin) &&
+       identical(is.na(annual$value), is.na(expected_annual$value)) &&
+       all(abs(annual$value[!is.na(annual$value)] - expected_annual$value[!is.na(expected_annual$value)]) <= 1e-6) &&   # the feed stores 6 decimals
+       identical(annual$unit, expected_annual$unit) &&
+       all(annual$effort_unit == "valid six-minute counts") &&
+       !anyNA(annual$note) && all(nzchar(annual$note[annual$thin])) &&
+       all(grepl("Extrapolated from", annual$note[annual$signal == "bird_richness_rare" &
+                                                    expected_annual$extrapolated], fixed = TRUE)) &&
+       all(grepl("blank cluster size", annual$note[annual$signal == "bird_index" & expected_annual$read_as_one > 0L],
+                 fixed = TRUE)),
+       "Annual signals do not independently re-derive (value, effort, thin flag, unit or note).")
+
 climate <- readRDS(file.path(DATA, "site_climate.rds"))
 assert(nrow(climate) == 47L && identical(sort(as.character(climate$site)), expected_sites), "Climate site roster mismatch.")
 expected_climate_fields <- c(

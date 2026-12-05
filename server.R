@@ -85,7 +85,7 @@ server <- function(input, output, session) {
   }
 
   rv <- reactiveValues(obs=NULL, held=NULL, visits=NULL, opportunity=NULL, points=NULL,
-    observer_support=NULL, board=NULL, sb=NULL,
+    observer_support=NULL, board=NULL, sb=NULL, point_effort=NULL, grids=NULL, effort_years=NULL,
     nvis=0, nopp=0, label=NULL, site=NULL, sp=NULL, ctx=NULL, is_demo=FALSE, grid=NULL, pendingSite=NULL)
   empty_board <- bird_empty_board
 
@@ -153,6 +153,7 @@ server <- function(input, output, session) {
     rv$obs <- b$obs; rv$held <- prepared$held; rv$visits <- b$visits; rv$opportunity <- b$opportunity; rv$points <- b$points
     rv$observer_support <- b$meta$observer_support
     rv$nvis <- prepared$nvis; rv$nopp <- prepared$nopp; rv$board <- prepared$board; rv$sb <- prepared$sb
+    rv$point_effort <- prepared$point_effort; rv$grids <- prepared$grids; rv$effort_years <- prepared$effort_years
     rv$label <- label; rv$site <- b$meta$site; rv$is_demo <- is_demo; rv$sp <- NULL; rv$grid <- NULL
     yrs <- range(b$opportunity$year[b$opportunity$supported %in% TRUE], na.rm=TRUE)
     rv$ctx <- paste0(b$meta$site, " · ", if (yrs[1]==yrs[2]) yrs[1] else paste0(yrs[1],"–",yrs[2]))
@@ -312,7 +313,7 @@ server <- function(input, output, session) {
                          paste0(h$year_min, "–", h$year_max)), "n/a")
     df <- data.frame(Site = h$site, Name = h$name %||% h$site, State = h$state %||% "",
                      `Detection index · 2017–2024` = round(h$detection_index_window, 3),
-                     `Valid counts detected` = h$n_detected_counts_window,
+                     `% of valid counts detected` = round(h$detection_frequency_window, 1),
                      `Detection rows` = h$detection_rows_window, Years = yrs,
                      ` ` = mapply(go_btn, h$site, h$name %||% h$site),
                      check.names = FALSE, stringsAsFactors = FALSE)
@@ -375,6 +376,14 @@ server <- function(input, output, session) {
   # ---- hero ----
   output$heroStats <- renderUI({
     sb <- rv$sb; if (is.null(sb)) return(NULL)
+    # The species total grows with effort, so its tile names the years and the
+    # valid counts behind it (effort audit, 2026-12-04).
+    ey <- rv$effort_years
+    counted <- if (!is.null(ey)) ey$year[ey$valid_counts > 0L] else integer()
+    species_label <- if (length(counted))
+      sprintf("species detected, %s, %s valid counts",
+              if (min(counted) == max(counted)) as.character(min(counted)) else
+                sprintf("%d to %d", min(counted), max(counted)), fmt_int(rv$nvis)) else "species detected"
     # The count-up animation reads a missing value as 0, so an unavailable value
     # (PUUM's birds per count) renders as static "n/a" instead.
     hero <- function(v,l,suf="",icon,tone,info=NULL) div(class=paste0("hero-stat hero-",tone),
@@ -387,10 +396,12 @@ server <- function(input, output, session) {
       div(class="hero-title", bs_icon("broadcast"), tags$h1(class="hero-title-h", rv$label),
         actionLink("changeSite", tagList(bs_icon("arrow-left-circle"), " change site"), class = "hero-change"),
         downloadLink("reportPdf", tagList(bs_icon("file-earmark-pdf"), " report (PDF)"), class = "hero-report"),
-        downloadLink("reportCsv", tagList(bs_icon("file-earmark-arrow-down"), " report (CSV)"), class = "hero-report")),
+        downloadLink("reportCsv", tagList(bs_icon("file-earmark-arrow-down"), " report (CSV)"), class = "hero-report"),
+        actionLink("howSampledHero", tagList(bs_icon("calendar3"), " how this site was sampled"), class = "hero-report")),
       div(class="hero-grid",
-        hero(sb$n_species, "species", icon="feather", tone="navy",
-          info=info_pop("Species", p("The number of different eligible bird species ", tags$b("detected"), " here across supported point counts. 'Detected' matters: a species can be present and still be missed, so observed richness is not a complete inventory."))),
+        hero(sb$n_species, species_label, icon="feather", tone="navy",
+          info=info_pop("Species", p("The number of different eligible bird species ", tags$b("detected"), " here across supported point counts. 'Detected' matters: a species can be present and still be missed, so observed richness is not a complete inventory."),
+            p("More years and counts find more species, so this total does not compare sites; the cross-site view rarefies richness to equal counts."))),
         hero(sb$n_points, "count points", icon="geo", tone="pine",
           info=info_pop("Count points", p("The fixed spots where an observer stands and records every bird detected by sight or sound in a ", tags$b("6-minute count", .noWS = "outside"), ". NEON returns to the same points each breeding season."))),
         hero(sb$birds_per_count, "birds / count", icon="soundwave", tone="gold",
@@ -620,7 +631,7 @@ server <- function(input, output, session) {
         margin=if (narrow) list(l=70,r=8,t=10,b=86) else list(l=84,r=10,t=10,b=40))
   })
   # data-quality flags for the viewed species (recomputed per species; cheap)
-  qc <- reactive({ req(rv$sp); bird_qc(rv$obs, rv$sp, rv$points) })
+  qc <- reactive({ req(rv$sp); bird_qc(rv$obs, rv$sp, rv$points, rv$point_effort) })
   qc_icon <- function(level) switch(level, high = "exclamation-octagon-fill", warn = "exclamation-triangle-fill", info = "info-circle-fill", "check-circle-fill")
 
   output$speciesProfile <- renderUI({
@@ -687,13 +698,22 @@ server <- function(input, output, session) {
                   tags$td(mm$n[i]), tags$td(if (length(components)) paste(components, collapse=", ") else "other/unknown"))
         })))) else p(class="qc-cap-note", "No recorded method support."),
       div(class="qc-section-h", bs_icon("calendar3"), " Supported annual detections"),
-      p(class="qc-cap-note", bs_icon("info-circle"), " ",
-        paste(bird_site_design_notes(rv$site, rv$visits), collapse = " ")),
-      if (!is.null(my) && nrow(my)) div(class="qc-cap-scroll", tags$table(class="inspect-tbl",
+      p(class="qc-cap-note", "Birds per count divides the species' birds by every valid six-minute count that year, including counts with no detection. ",
+        actionLink("howSampledSpecies", "How this site was sampled")),
+      if (!is.null(my) && nrow(my)) {
+        ey <- rv$effort_years
+        thin_yr <- if (!is.null(ey)) ey$year[ey$thin] else integer()
+        med <- if (!is.null(ey)) attr(ey, "median_valid_counts") else NA
+        div(class="qc-cap-scroll", tags$table(class="inspect-tbl",
         tags$thead(tags$tr(tags$th("Year"), tags$th("Birds"), tags$th("Birds/count"), tags$th("Valid counts"), tags$th("Supported point-years"))),
-        tags$tbody(lapply(seq_len(nrow(my)), function(i) tags$tr(
-          tags$td(my$year[i]), tags$td(if (is.na(my$birds[i])) "n/a" else my$birds[i]), tags$td(fmt_index(my$birds_per_count[i])),
-          tags$td(my$n_valid_visits[i]), tags$td(my$n_supported_point_years[i])))))) else p(class="qc-cap-note","n/a"),
+        tags$tbody(lapply(seq_len(nrow(my)), function(i) {
+          thin <- my$year[i] %in% thin_yr
+          tags$tr(
+          style = if (thin) "color:var(--muted)" else NULL,
+          title = if (thin) sprintf("Thin year: %s valid counts, under half this site's median of %s",
+                                    fmt_int(my$n_valid_visits[i]), format(med, trim = TRUE)) else NULL,
+          tags$td(my$year[i], if (thin) " (thin)"), tags$td(if (is.na(my$birds[i])) "n/a" else my$birds[i]), tags$td(fmt_index(my$birds_per_count[i])),
+          tags$td(my$n_valid_visits[i]), tags$td(my$n_supported_point_years[i])) })))) } else p(class="qc-cap-note","n/a"),
       qc_block,
       p(class="qc-cap-note", style="margin-top:8px", bs_icon("info-circle"),
         " Birds per count is a detection index, not a population. Distance bars divide detections by annulus area and all valid visits to show a relative observation signature. They are not density, a fitted detection function, or proof of a true detectability curve."))
@@ -729,7 +749,7 @@ server <- function(input, output, session) {
       utils::write.csv(st, file, row.names=FALSE, na="") }, contentType="text/csv")
   output$qcReportCsv <- downloadHandler(
     filename = function() sprintf("NEON-Birds_QC-report_%s_%s.csv", gsub("[^A-Za-z]","",substr(rv$sp %||% "species",1,20)), format(Sys.Date(),"%Y%m%d")),
-    content = function(file){ rep <- bird_qc_report(rv$obs, rv$sp, rv$points)
+    content = function(file){ rep <- bird_qc_report(rv$obs, rv$sp, rv$points, rv$point_effort)
       if (is.null(rep)) rep <- data.frame(note="No data-quality flags for this species.")
       utils::write.csv(rep, file, row.names=FALSE, na="") }, contentType="text/csv")
   output$spCsv <- downloadHandler(
@@ -749,37 +769,61 @@ server <- function(input, output, session) {
     contentType="text/csv")
 
   # ---- Map (grids) ----
+  # Colour defaults to birds per valid count; richness is rarefied to the grid
+  # with the fewest valid counts (bird_grid_summary()), so a grid counted fewer
+  # years is not read as poorer. Retired grids, last counted before 2018, get a
+  # dashed outline and their years (wren's effort audit, 2026-12-04).
   output$map <- leaflet::renderLeaflet({
-    obs <- rv$obs; pts <- rv$points; req(obs, pts)
-    eligible <- eligible_breeding_detections(obs)
-    grid <- eligible %>% dplyr::group_by(.data$plotID) %>%
-      dplyr::summarise(richness = dplyr::n_distinct(.data$communityScientificName),
-                       detections = dplyr::n(),
-                       birds = bird_birds_or_na(.data$clusterSize, .data$enters_index), .groups="drop")
-    gv <- pts %>% dplyr::group_by(.data$plotID) %>% dplyr::summarise(lat=stats::median(.data$lat, na.rm=TRUE), lng=stats::median(.data$lng, na.rm=TRUE), visits=sum(.data$n_visits), .groups="drop")
-    g <- dplyr::left_join(gv, grid, by="plotID")
-    g$richness <- ifelse(is.na(g$richness) & g$visits > 0, 0L, g$richness)
-    # Zero birds only where a surveyed grid had no eligible detection; a grid whose
-    # detections lack a recorded cluster size keeps birds per count unavailable.
-    g$birds <- ifelse(is.na(g$detections) & g$visits > 0, 0, g$birds)
-    g$per_visit <- ifelse(g$visits>0, round(g$birds/g$visits,1), NA_real_)
-    g <- g[g$visits > 0, , drop=FALSE]
-    metric <- input$mapMetric %||% "richness"; val <- g[[metric]]
-    if (identical(metric, "richness")) val[is.na(val)] <- 0
+    g <- rv$grids; pts <- rv$points; req(rv$obs, pts, g)
+    gv <- pts %>% dplyr::group_by(.data$plotID) %>% dplyr::summarise(lat=stats::median(.data$lat, na.rm=TRUE), lng=stats::median(.data$lng, na.rm=TRUE), .groups="drop")
+    g <- dplyr::inner_join(g, gv, by = "plotID")
+    g$per_visit <- round(g$birds_per_count, 1)
+    t_rare <- g$t_rarefied[1]
+    cut_site <- isTRUE(rv$site %in% BIRD_GRID_CUT_2018$site)
+    metric <- input$mapMetric %||% "per_visit"
+    val <- if (identical(metric, "richness")) g$species_rarefied else g$per_visit
     vr <- if (any(is.finite(val))) range(val, na.rm = TRUE) else c(0, 1)
     dom <- if (diff(vr) > 0) vr else c(vr[1] - 1, vr[1] + 1)
     # warm field-guide ramp (parchment -> goldfinch -> rust -> deep) = "more birds, warmer"
     pal <- leaflet::colorNumeric(c("#f3e9d2","#e8a317","#c1502e","#7a2e16"), domain=dom, na.color="#9e9e9e")
     has_val <- any(is.finite(val))
-    rr <- range(g$richness, na.rm=TRUE); g$radius <- if (diff(rr)>0) 7 + 13*(g$richness-rr[1])/diff(rr) else 11
-    m <- leaflet::leaflet(g) %>% add_suite_basemap(input$view %||% "Esri.WorldTopoMap") %>%
-      leaflet::addCircleMarkers(lng=~lng, lat=~lat, radius=~radius, fillColor=if (has_val) pal(val) else "#9e9e9e", color="#fff", weight=1, fillOpacity=0.85,
-        layerId=~plotID,
-        label=~lapply(sprintf("<b>%s</b><br>%d species · %s birds/count<br><span style='color:#c1502e'>\U0001F446 click for the bird list</span>", esc_html(short_point(plotID)), richness, ifelse(is.na(per_visit),"n/a",per_visit)), htmltools::HTML))
-    # With no recorded cluster sizes anywhere (PUUM) there is no birds-per-count
-    # scale to draw; the grey markers and their "n/a" labels say so instead.
+    g$fill <- if (has_val) pal(val) else "#9e9e9e"
+    rr <- range(g$species_rarefied, na.rm=TRUE)
+    g$radius <- if (all(is.finite(rr)) && diff(rr) > 0) 7 + 13*(g$species_rarefied-rr[1])/diff(rr) else 11
+    g$span <- mapply(bird_year_span, g$year_min, g$year_max)
+    g$retired_line <- ifelse(!g$retired, "",
+      sprintf("<br><i>%s; counted %s only</i>",
+              if (cut_site) "Retired in NEON's 2018 grid cut" else "Not counted since 2018", g$span))
+    g$tip <- sprintf(paste0("<b>%s</b>%s<br>%s birds per count<br>%s species expected in %d counts",
+                            " (%d seen in %s)<br>%s valid counts, %s<br>",
+                            "<span style='color:#c1502e'>\U0001F446 click for the bird list</span>"),
+      esc_html(short_point(g$plotID)), g$retired_line,
+      ifelse(is.na(g$per_visit), "n/a", sprintf("%.1f", g$per_visit)),
+      ifelse(is.na(g$species_rarefied), "n/a", sprintf("%.1f", g$species_rarefied)), t_rare,
+      g$species_observed, fmt_int(g$valid_counts), fmt_int(g$valid_counts), g$span)
+    cur <- g[!g$retired, , drop = FALSE]; old <- g[g$retired, , drop = FALSE]
+    m <- leaflet::leaflet(g) %>% add_suite_basemap(input$view %||% "Esri.WorldTopoMap")
+    if (nrow(cur)) m <- m %>% leaflet::addCircleMarkers(data = cur, lng=~lng, lat=~lat, radius=~radius,
+        fillColor=~fill, color="#fff", weight=1, fillOpacity=0.85, layerId=~plotID,
+        label=~lapply(tip, htmltools::HTML))
+    if (nrow(old)) m <- m %>%
+      leaflet::addCircleMarkers(data = old, lng=~lng, lat=~lat, radius=~radius,
+        fillColor=~fill, color="#3b3b3b", weight=2.5, dashArray="4 3", fillOpacity=0.6, layerId=~plotID,
+        label=~lapply(tip, htmltools::HTML)) %>%
+      leaflet::addLabelOnlyMarkers(data = old, lng=~lng, lat=~lat, label=~sprintf("counted %s", span),
+        labelOptions = leaflet::labelOptions(noHide = TRUE, direction = "right", textOnly = TRUE,
+          offset = c(14, 0), style = list("font-size" = "11px", "font-weight" = "700", "color" = "#3b3b3b",
+            "background" = "rgba(255,255,255,0.8)", "padding" = "0 4px", "border-radius" = "3px"))) %>%
+      leaflet::addControl(html = sprintf(paste0(
+        "<div style='font-size:12px;line-height:1.3;max-width:210px'>",
+        "<span style='display:inline-block;width:12px;height:12px;border:2px dashed #3b3b3b;",
+        "border-radius:50%%;vertical-align:-2px;margin-right:4px'></span>%s</div>"),
+        if (cut_site) "Retired in NEON's 2018 grid cut" else "Not counted since 2018"), position = "bottomleft")
+    # With no recorded cluster sizes anywhere there is no birds-per-count scale
+    # to draw; the grey markers and their "n/a" labels say so instead.
     if (has_val) m <- m %>% leaflet::addLegend("bottomright", pal=pal, values=val,
-      title=if (metric=="richness") "species" else "birds/count", na.label="n/a")
+      title=if (identical(metric, "richness")) sprintf("species in %d counts<br>(rarefied)", t_rare) else "birds per count",
+      na.label="n/a")
     m
   })
   observeEvent(input$map_marker_click, { id <- input$map_marker_click$id; if (!is.null(id)) rv$grid <- id })
@@ -787,8 +831,11 @@ server <- function(input, output, session) {
     if (is.null(rv$obs)) return(NULL)
     if (is.null(rv$grid)) return(div(class="grid-empty", bs_icon("hand-index-thumb"),
       span(" Tap a grid marker above to list every bird species detected there, then download it.")))
-    gs <- grid_species(rv$obs, rv$grid)
+    gs <- grid_species(rv$obs, rv$grid, rv$visits)
     if (is.null(gs) || !nrow(gs)) return(div(class="grid-empty", bs_icon("info-circle"), span(sprintf(" No species records at grid %s.", short_point(rv$grid)))))
+    ge <- if (!is.null(rv$grids)) rv$grids[rv$grids$plotID == rv$grid, , drop = FALSE] else NULL
+    effort_txt <- if (!is.null(ge) && nrow(ge) == 1L)
+      sprintf(" · %s valid counts, %s", fmt_int(ge$valid_counts), bird_year_span(ge$year_min, ge$year_max)) else ""
     rows <- lapply(seq_len(nrow(gs)), function(i) {
       lbl <- gs$vernacular[i]; if (is.na(lbl)) lbl <- gs$scientificName[i]
       m <- gs$method[i]; if (is.na(m)) m <- "n/a"
@@ -799,7 +846,7 @@ server <- function(input, output, session) {
     })
     div(class="grid-card",
       div(class="grid-head",
-        div(tags$b(sprintf("Grid %s", short_point(rv$grid))), span(class="grid-sub", sprintf(" · %d species detected here", nrow(gs)))),
+        div(tags$b(sprintf("Grid %s", short_point(rv$grid))), span(class="grid-sub", sprintf(" · %d species detected here%s", nrow(gs), effort_txt))),
         downloadButton("gridSpeciesCsv", "Download species list (CSV)", class="smt-clear-btn")),
       div(class="grid-scroll", tags$table(class="inspect-tbl grid-tbl",
         tags$thead(tags$tr(tags$th("Species"), tags$th(class="grid-num","Birds"), tags$th(class="grid-num","Detections"), tags$th("Mostly"))),
@@ -807,9 +854,10 @@ server <- function(input, output, session) {
   })
   output$gridSpeciesCsv <- downloadHandler(
     filename = function() sprintf("NEON-Birds_%s_grid-%s_%s.csv", rv$site %||% "site", gsub("[^A-Za-z0-9]","",short_point(rv$grid %||% "grid")), format(Sys.Date(),"%Y%m%d")),
-    content = function(file){ req(rv$grid); gs <- grid_species(rv$obs, rv$grid); req(!is.null(gs))
-      out <- gs[, c("scientificName","vernacular","birds","detections","method")]
-      names(out) <- c("scientificName","vernacularName","eligible_birds","detections","primary_method")
+    content = function(file){ req(rv$grid); gs <- grid_species(rv$obs, rv$grid, rv$visits); req(!is.null(gs))
+      out <- gs[, c("scientificName","vernacular","birds","detections","method",
+                    "grid_valid_counts","grid_birds_per_count","grid_detection_frequency")]
+      names(out) <- GRIDCSV_KEEP
       utils::write.csv(out, file, row.names=FALSE, na="") },
     contentType="text/csv")
 
@@ -870,9 +918,44 @@ server <- function(input, output, session) {
   # ---- "About this site" instant info card (popup parity with the flagship) -
   # The picker popup offers two buttons: "Explore this site" (loads the record,
   # via input$pickSite -> the sync cascade) and "About this site" (this modal, an
-  # instant info card, no bundle load). The modal's footer button reuses the same
-  # pickSite channel so a load from here also keeps the sidebar in sync.
-  site_info_modal <- function(code) {
+  # info card that reads the site's visits but does not load the site). The
+  # modal's footer button reuses the same pickSite channel so a load from here
+  # also keeps the sidebar in sync.
+  # It is also the app's one "How this site was sampled" view (effort audit,
+  # 2026-12-04): valid counts per year and the site's dated sampling notes from
+  # R/sampling_notes.R, reached from the links under the map, the species annual
+  # table and the hero band. A site that is not loaded is read from its bundle.
+  site_visits_for <- function(code) {
+    if (identical(rv$site, code) && !is.null(rv$visits)) return(rv$visits)
+    b <- tryCatch(load_site_bundle(code), error = function(e) NULL)
+    if (is.null(b)) NULL else b$visits
+  }
+  sampling_section <- function(code, visits) {
+    ey <- bird_effort_by_year(visits)
+    notes <- sampling_notes_for(code, visits)
+    med <- attr(ey, "median_valid_counts")
+    cell <- function(x) if (is.na(x)) "not recorded" else fmt_int(x)
+    div(class = "si-sec",
+      div(class = "si-h", "How this site was sampled"),
+      if (nrow(ey)) div(class = "qc-cap-scroll", tags$table(class = "inspect-tbl si-effort",
+        tags$thead(tags$tr(tags$th("Year"), tags$th("Points counted"), tags$th("Valid counts"),
+                           tags$th("Marked impractical"))),
+        tags$tbody(lapply(seq_len(nrow(ey)), function(i) tags$tr(
+          style = if (ey$thin[i]) "color:var(--muted)" else NULL,
+          title = if (ey$thin[i]) sprintf("Thin year: %s valid counts, under half this site's median of %s",
+                                          fmt_int(ey$valid_counts[i]), format(med, trim = TRUE)) else NULL,
+          tags$td(ey$year[i], if (ey$thin[i]) " (thin)"), tags$td(fmt_int(ey$points[i])),
+          tags$td(fmt_int(ey$valid_counts[i])), tags$td(cell(ey$marked_impractical[i])))))))
+      else p(class = "qc-cap-note", "No counts are recorded for this site."),
+      if (any(ey$thin)) p(class = "qc-cap-note", sprintf(
+        "A thin year has under half this site's median of %s valid counts a year; the Atlas leaves thin years out of trends.",
+        format(med, trim = TRUE))),
+      tags$ul(class = "si-notes", lapply(seq_len(nrow(notes)), function(i) tags$li(
+        notes$text[i], " ",
+        tags$a(href = notes$source_url[i], target = "_blank", rel = "noopener",
+               class = "si-note-src", notes$source_label[i])))))
+  }
+  site_info_modal <- function(code, sampling_first = FALSE) {
     if (!is_release_site_code(code)) code <- ""
     m <- neon_sites[neon_sites$site == code, ]
     row <- if (!is.null(SEARCH_SITES)) SEARCH_SITES[SEARCH_SITES$site == code, ] else NULL
@@ -883,34 +966,36 @@ server <- function(input, output, session) {
     stat <- function(v, lab) div(class = "si-stat",
       div(class = "si-stat-n", if (is.null(v) || is.na(v)) "n/a" else format(v, big.mark = ",")),
       div(class = "si-stat-l", lab))
+    loaded <- identical(rv$site, code)
+    where <- div(class = "si-sec",
+      div(class = "si-h", "Where"),
+      div(class = "si-row", m$state[1], HTML(sprintf(" · NEON %s", m$domain[1]))),
+      if (!is.na(m$bio[1])) div(class = "si-row si-bio", m$bio[1]),
+      div(class = "si-coords", "\U0001F4CD ", coords))
+    record <- if (!is.null(row) && nrow(row))
+      div(class = "si-sec",
+        div(class = "si-h", "2017–2024 comparison record"),
+        div(class = "si-stats",
+          stat(row$S_rare[1], "rarefied species"),
+          stat(row$n_points_window[1], "count points"),
+          stat(row$T_counts[1], "valid counts")))
+    sampled <- sampling_section(code, site_visits_for(code))
     modalDialog(
       title = HTML(sprintf("\U0001F426 %s <span class='si-code'>(%s)</span>", esc_html(m$name[1]), code)),
       easyClose = TRUE, size = "m",
-      footer = tagList(
+      footer = if (loaded) modalButton("Close") else tagList(
         modalButton("Close"),
         tags$button(type = "button", class = "btn btn-primary",
           onclick = sprintf("smtLoadStart('%s · loading…');Shiny.setInputValue('pickSite','%s',{priority:'event'});", js_str_text(m$name[1]), code),
           HTML("Explore this site &rarr;"))),
-      div(class = "site-info",
-        div(class = "si-sec",
-          div(class = "si-h", "Where"),
-          div(class = "si-row", m$state[1], HTML(sprintf(" · NEON %s", m$domain[1]))),
-          if (!is.na(m$bio[1])) div(class = "si-row si-bio", m$bio[1]),
-          div(class = "si-coords", "\U0001F4CD ", coords)),
-        if (!is.null(row) && nrow(row))
-          div(class = "si-sec",
-            div(class = "si-h", "2017–2024 comparison record"),
-            div(class = "si-stats",
-              stat(row$S_rare[1], "rarefied species"),
-              stat(row$n_points_window[1], "count points"),
-              stat(row$T_counts[1], "valid counts"))),
-        # NEON issue-log notes that change how this site's record reads (wren).
-        div(class = "si-sec",
-          div(class = "si-h", "Survey design notes"),
-          tags$ul(class = "si-notes", lapply(bird_site_design_notes(code,
-            if (identical(rv$site, code)) rv$visits else NULL), tags$li)))))
+      if (sampling_first) div(class = "site-info", sampled, where, record)
+      else div(class = "site-info", where, record, sampled))
   }
   observeEvent(input$siteInfo, showModal(site_info_modal(input$siteInfo)))
+  for (link in c("howSampledMap", "howSampledSpecies", "howSampledHero")) local({
+    id <- link
+    observeEvent(input[[id]], { req(rv$site); showModal(site_info_modal(rv$site, sampling_first = TRUE)) })
+  })
 
   # ---- Across the continent: cross-site climate gradient (flagship) ---------
   output$climateGradient <- renderPlotly({
@@ -932,7 +1017,7 @@ server <- function(input, output, session) {
       rarefied = list(col = "S_rare",        lab = sprintf("Species richness (rarefied to %s valid counts)", ifelse(is.na(tcom), "equal count support", tcom))),
       observed = list(col = "S_obs",         lab = "Species richness (observed, count effort differs)"),
       hill1    = list(col = "hill_q1",       lab = "Unstandardized sample-incidence Hill q1"),
-      ubiquity = list(col = "mean_ubiquity", lab = "Community mean ubiquity (% of points sampled since 2018)"),
+      detfreq  = list(col = "mean_detection_frequency", lab = "Mean per-count detection frequency (%)"),
       singing  = list(col = "pct_singing",  lab = "Singing share (% of detections, habitat/detectability signature)"),
       index    = list(col = "birds_per_count_window", lab = "Birds per count (2017-2024 detection index; large flocks inflate it)"),
       list(col = "S_rare", lab = "Species richness (rarefied)"))

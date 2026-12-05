@@ -53,6 +53,7 @@ add_suite_basemap <- function(map, basemap = "light_all", noWrap = FALSE) {
 
 source("R/site_metadata.R", local = FALSE)
 source("R/bird_helpers.R", local = FALSE)
+source("R/sampling_notes.R", local = FALSE)
 source("R/report_pdf.R", local = FALSE)
 
 NEON_DPID <- "DP1.10003.001"   # Breeding landbird point counts
@@ -224,7 +225,12 @@ prepare_site_bundle <- function(b) {
   }
   sb <- site_birds(b$obs, b$points, nvis, b$opportunity, b$visits,
                    b$meta$observer_support, board = board)
-  list(nvis=nvis, nopp=nopp, board=board, held=held, sb=sb)
+  # Effort tables for the map, the QC flags and the sampling view, prepared
+  # once per site with the rest of the bundle.
+  list(nvis=nvis, nopp=nopp, board=board, held=held, sb=sb,
+       point_effort = bird_point_effort(b$visits, b$meta$site),
+       grids = bird_grid_summary(b$obs, b$visits),
+       effort_years = bird_effort_by_year(b$visits))
 }
 SITE_PREP_CACHE <- new.env(parent = emptyenv())
 site_prep_get <- function(site) {

@@ -16,6 +16,19 @@ BIRD_CROSS_SITE_YEAR_MAX <- 2024L
 # this year, so points dropped by the cut do not dilute it (wren, 2026-10-21).
 BIRD_UBIQUITY_YEAR_MIN <- 2018L
 
+# The 14 sites that ran more than 10 grids before NEON capped every site at 10
+# grids from 2018 (issue log 25404). Grids and points are the most counted with
+# a valid six-minute count in any one year before 2018 and from 2018, measured
+# from the RELEASE-2026 bundles; scripts/test_helpers.R re-measures them. The
+# sampling notes and the QC flag for retired points read this table.
+BIRD_GRID_CUT_2018 <- data.frame(
+  site = c("BONA", "CPER", "DSNY", "GRSM", "HARV", "HEAL", "KONZ",
+           "ORNL", "RMNP", "SRER", "STEI", "TALL", "TEAK", "UNDE"),
+  grids_before = c(15L, 15L, 11L, 15L, 12L, 12L, 12L, 13L, 12L, 12L, 13L, 15L, 12L, 11L),
+  points_before = c(135L, 135L, 99L, 135L, 108L, 101L, 108L, 117L, 108L, 108L, 117L,
+                    135L, 107L, 99L),
+  grids_after = 10L, points_after = 90L, stringsAsFactors = FALSE)
+
 # Site-years whose crews wrote a clusterSize only for groups and left single
 # birds blank (wren's ruling, 2026-10-21; NEON.DOC.014041 Rev L SOP B sets a
 # non-clustered bird's cluster size to 1). In a listed site-year a blank count
