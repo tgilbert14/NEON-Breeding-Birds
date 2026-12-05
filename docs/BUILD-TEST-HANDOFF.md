@@ -64,14 +64,38 @@
   its preparation is cached); Community insights settle in about 2.8 s. The live
   Connect app (still `master` `67b3b39`, release `sha256:243036a9...`) loaded SRER
   in 25.8 s on desktop; its page has no title or `lang` yet (fixed by #8).
-- **Residual risks:** the GHCR fetch is proven locally, not yet inside Actions;
-  CI regenerates the manifest in its pinned runtime and must match the committed
-  bytes; the poster label now wraps to two lines at 1440 px by design.
-- **Next action:** Tim merges PR #8, then this PR once its exact-head CI is
-  green; the production smoke must then show release instance
-  `sha256:4ec4d48f...` on Pages and Connect. Close issue #10 and delete
-  `automation/breeding-birds-release-2026`, then dispatch `refresh-data.yml`
-  once to prove the GHCR bootstrap end to end (next scheduled run 2027-01-02).
+- **CI on `44d5c95` (run 47456934351, cold cache):** the GHCR pak bootstrap
+  passed inside Actions, and so did every gate through the bundle verifier.
+  "Reverify release identity against generated manifest contract" failed
+  because the regenerated manifest no longer matched the committed one in three
+  places: shiny 1.15.0 from live CRAN (published 2026-11-20) instead of 1.14.0
+  from the dated lane, its new import watcher 0.2.0, and glue 1.8.1 with
+  `Built` 2026-12-01 instead of 2026-08-12 (Posit Package Manager rebuilt that
+  binary; same version). The file checksums all matched. setup-r lists live
+  CRAN after the 2026-07-15 RSPM lane, and pak installs the newest version of
+  a versionless direct package. `d5177bc` pins `shiny@1.14.0` in both
+  manifest-producing installs and rolls their two cache namespaces, the same
+  repair as the 2026-08-05 bslib drift. glue's rebuilt binary still changes the
+  manifest bytes, so CI stays red until the manifest and stamp are regenerated
+  in the pinned runtime. Connect installs from the committed manifest, so the
+  deploy itself is unaffected.
+- **Residual risks:** the manifest and stamp need one regeneration in the
+  pinned runtime (above), which replaces release instance `sha256:4ec4d48f...`;
+  the local walk ran on bslib 0.12.0 and plotly 4.12.1, while the deploy pins
+  0.11.0 and 4.12.0; the poster label now wraps to two lines at 1440 px by
+  design.
+- **Next action:** regenerate first. Dispatch `refresh-data.yml` on
+  `polish/2026-12-cleanup` (a full NEON fetch; the producer job allows up to
+  six hours); its validator writes the manifest and stamp in the pinned runtime
+  and uploads `breeding-birds-release-2026-<head sha>`, and it publishes
+  nothing when the data content key is unchanged. If that artifact
+  differs from the branch only in `manifest.json`, `docs/release.json` and
+  `data/release_stamp.json`, commit those three by explicit path and wait for
+  green exact-head CI; if anything under `data/` or `data-sample/` differs,
+  stop and review. Then Tim merges PR #8 and this PR together, and the
+  production smoke must show the regenerated release instance on Pages and
+  Connect. Close issue #10 and delete `automation/breeding-birds-release-2026`
+  (next scheduled refresh 2027-01-02).
 
 ## 2026-10-26 · Audit wave 2 finish: incidence/index split, PUUM read-as-one rule, wren's rulings, PDF report (America/Phoenix)
 
