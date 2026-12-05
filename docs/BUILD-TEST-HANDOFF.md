@@ -1,5 +1,25 @@
 # Breeding Birds build and test handoff
 
+## 2026-12-04 · [Claude] CI: the suite `check` and `live` workflows (America/Phoenix)
+
+- **Change:** `ci.yml` and `post-deploy.yml` are replaced by the suite's
+  `check.yml` and `live.yml` and the `ci/` folder (`ci/README.md`). This app's
+  tests are in `ci/test.sh`, in the old order. `refresh-data.yml` is unchanged.
+- **Manifest:** file checksums are compared with the files, and package records
+  by name, version and source only, so a code change no longer fails its first
+  run waiting for a CI-built manifest. `node ci/manifest.mjs fix` runs
+  `scripts/restamp_release.sh` first (PRE_FIX), which rewrites
+  `data/release_stamp.json` and `docs/release.json`; on an unchanged tree it
+  leaves `git status` clean.
+- **Release stamp:** `check` still verifies the committed stamp against the
+  committed files and the committed manifest's package records. The second
+  verify, against a manifest rebuilt in CI, is gone: it hashed install metadata.
+- **Dropped:** the OpenBLAS probe, the R parse and `node --check` and `bash -n`
+  lines (shared steps), the offline source of `global.R`, `ui.R` and `server.R`
+  (`ci/boot.sh` starts the app), the manifest rebuild and byte comparison, the
+  final `git diff`, and the weekly scheduled production check.
+- **Local proof:** `bash ci/local.sh` passed on macOS in 3 min 40 s.
+
 ## 2026-12-04 · [Claude] Polish: refresh bootstrap, suite registry, phone charts, poster route, README (America/Phoenix)
 
 - **Scope:** the December polish brief for Breeding Birds (prove it works, fix

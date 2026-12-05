@@ -43,9 +43,14 @@ you did not create.
 
 1. Runtime boots entirely from committed bundles and local assets. Production must
    not depend on NEON, Google Fonts, CDNs, or another network service at startup.
-2. Never edit `manifest.json` by hand. Generate it only in the pinned R 4.5.2 / Ubuntu
-   22.04 validator using the dated 2026-07-15 package snapshot, then validate exact
-   files, checksums, dependency identities, and geospatial source URLs.
+2. Never edit `manifest.json` by hand. After changing, adding or removing a published
+   file (or the cover), run `node ci/manifest.mjs fix`: it rewrites the release stamp
+   (`scripts/restamp_release.sh`) and then the file checksums, and needs no CI run.
+   The package records come only from `scripts/write_manifest.R` under pinned R 4.5.2
+   and the dated 2026-07-15 snapshot; the `check` workflow compares their names,
+   versions and sources with what it installs, and a real dependency change takes
+   the manifest that run built (the failed step prints how), then
+   `node ci/manifest.mjs fix`.
 3. A refresh assembles all 47 release sites in empty staging, verifies exact release
    and opportunity contracts in a clean independent job, and publishes only a review
    PR. It never writes unchecked bytes directly to `master`.
@@ -53,8 +58,8 @@ you did not create.
    Do not weaken a gate to make an environment pass.
 5. Every Shiny custom-message handler accepts exactly one payload argument, including
    handlers that ignore it.
-6. A release requires green checks on the exact review head and merge, exact manifest
-   equality, Connect's `breeding-birds-release-2026-v1` marker, and Pages'
+6. A release requires a green `check` on the exact review head and merge, a manifest
+   whose checksums and package records pass `check`, Connect's `breeding-birds-release-2026-v1` marker, and Pages'
    `breeding-birds-poster-v1` marker. HTTP 200 alone is not health.
 7. Pages and the app use the static Living Poster frame: one hook, one promise, one
    contextual CTA, one Driver route, local responsive art with accessible descriptions,
