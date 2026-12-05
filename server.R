@@ -425,12 +425,28 @@ server <- function(input, output, session) {
       p <- p %>% add_trace(data=sub, x=~index, y=~lab, type="bar", orientation="h",
         name = unname(meth_lab[mm]) %||% mm, marker=list(color=method_col(mm)),
         text=~paste0(method), hovertemplate="%{y}<br>%{x:.2f} birds/count · %{text}<extra></extra>") }
+    scope <- sprintf("at <b>%s</b> · this site only", rv$site %||% "this site")
+    unranked <- if (n_unranked > 0L) sprintf("%d species without a recorded cluster size not ranked", n_unranked) else ""
+    note_col <- if (is_dark()) "#b3a692" else "#7a6f5d"
+    # On a phone the 170 px name margin left the bars about 100 px wide, so plotly
+    # stood the x ticks on end and cut off the axis title and the scope note. A
+    # narrow chart gets a smaller name margin and font, flat ticks, the measure's
+    # name in the note above the bars, and no in-bar method labels (the legend and
+    # the hover still name the method).
+    narrow <- isTRUE((session$clientData$output_topBar_width %||% 1000) < 520)
+    if (narrow) return(p %>% plotly::style(textposition = "none") %>% plotly_theme() %>% plotly::layout(
+        barmode="stack", showlegend=TRUE,
+        legend=list(orientation="h", x=0, y=-0.17, yanchor="top", title=list(text="first detected by")),
+        xaxis=list(title=list(text="birds / point-count", font=list(size=11)), tickangle=0, nticks=4),
+        yaxis=list(title="", tickfont=list(size=10.5)), margin=list(l=118, r=12, t=58, b=96),
+        annotations=list(list(text=paste0("Detection index<br>", scope, if (nzchar(unranked)) paste0("<br>", sub(" cluster", "<br>cluster", unranked)) else ""),
+          x=1, y=1, xref="paper", yref="paper", yanchor="bottom", showarrow=FALSE, xanchor="right", align="right",
+          font=list(color=note_col, size=10.5)))))
     p %>% plotly_theme() %>% plotly::layout(barmode="stack", showlegend=TRUE,
         legend=list(orientation="h", x=0, y=-0.16, title=list(text="first detected by")),
         xaxis=list(title="Detection index (birds / point-count)"), yaxis=list(title=""), margin=list(l=170, t=34, b=58),
-        annotations=list(list(text=sprintf("at <b>%s</b> · this site only%s", rv$site %||% "this site",
-          if (n_unranked > 0L) sprintf(" · %d species without a recorded cluster size not ranked", n_unranked) else ""),
-          x=0, y=1.07, xref="paper", yref="paper", showarrow=FALSE, xanchor="left", font=list(color=if(is_dark())"#b3a692" else "#7a6f5d", size=11))))
+        annotations=list(list(text=paste0(scope, if (nzchar(unranked)) paste0(" · ", unranked) else ""),
+          x=0, y=1.07, xref="paper", yref="paper", showarrow=FALSE, xanchor="left", font=list(color=note_col, size=11))))
   })
   output$overviewInsight <- renderUI({
     brd <- rv$board; req(!is.null(brd))
@@ -591,12 +607,17 @@ server <- function(input, output, session) {
     dd <- distance_decay(rv$obs, sci, rv$opportunity, rv$visits, rv$nvis)
     if (is.null(dd)) return(note_plot("At least 8 usable distances and complete visit effort are required"))
     bar_col <- method_col((rv$board$method[rv$board$scientificName == sci])[1] %||% "other")  # match its Bird Board dot
+    narrow <- isTRUE((session$clientData$output_decayPlot_width %||% 1000) < 520)
     plot_ly(dd, x=~band, y=~relative_rate, type="bar", marker=list(color=bar_col),
             customdata=~n, hovertemplate="%{x} m<br>relative rate %{y:.4f} · %{customdata} detections<extra></extra>") %>%
       plotly_theme(legend=FALSE) %>% plotly::layout(
-        xaxis=list(title="Observer-estimated distance band (0–200 m)"),
-        yaxis=list(title="Relative area- and effort-standardized detection rate"),
-        margin=list(l=62,r=10,t=10,b=40))
+        # The one-line y title ran past both ends of this short chart and was cut;
+        # on a phone the x title and the band labels did the same sideways.
+        xaxis=if (narrow) list(title=list(text="Observer-estimated distance<br>band (0–200 m)", font=list(size=11)),
+                               tickangle=-40, tickfont=list(size=10))
+              else list(title="Observer-estimated distance band (0–200 m)"),
+        yaxis=list(title=list(text="Relative rate<br>(area- and effort-<br>standardized)", font=list(size=if (narrow) 10 else 11))),
+        margin=if (narrow) list(l=70,r=8,t=10,b=86) else list(l=84,r=10,t=10,b=40))
   })
   # data-quality flags for the viewed species (recomputed per species; cheap)
   qc <- reactive({ req(rv$sp); bird_qc(rv$obs, rv$sp, rv$points) })
@@ -649,7 +670,7 @@ server <- function(input, output, session) {
         p(class="qc-cap-note", bs_icon("info-circle"),
           " * Observer support is incomplete for one or more valid visits; the count is a documented minimum."),
       div(class="qc-section-h", bs_icon("reception-4"), " Relative detection signature by distance"),
-      plotlyOutput("decayPlot", height="150px"),
+      plotlyOutput("decayPlot", height="210px"),
       p(class="qc-cap-note", bs_icon("info-circle"), sprintf(
         " The distance signature uses %s finite recorded distance%s within the fixed 0–200 m display window; %s finite distance%s fell outside that window and %s detection%s had unavailable distance. At least eight in-window distances are required to draw the bars.",
         fmt_int(dist_used), if (dist_used == 1) "" else "s",
