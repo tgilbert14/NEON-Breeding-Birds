@@ -1114,6 +1114,9 @@ if (length(site_files) == 47L && identical(readRDS(site_files[1])$meta$release, 
 # ---- the site's stated climate driver (R/climate.R) --------------------------
 source("R/climate.R")
 clim_b <- climate_load("data/climate.rds")
+check(!is.null(clim_b),
+      paste("data/climate.rds, the suite's shared climate record, is present and loads with",
+            "its schema (a refresh carries it unchanged from the committed revision)"))
 clim_feed <- readRDS("data/annual_signals.rds")
 clim_feed <- clim_feed[clim_feed$signal == "bird_index", ]
 clim_card <- function(s) {

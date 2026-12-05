@@ -45,7 +45,14 @@ The workflow is deliberately split into three trust boundaries:
    candidate plus separately packaged bird and environmental evidence, scans the
    bird evidence allowlists and values, reconciles every scientific row, rebuilds
    derived indexes twice, verifies deterministic equality, runs bundle/manifest
-   oracles, and sources the complete app offline.
+   oracles, and sources the complete app offline. The candidate also carries the
+   suite's two shared driver-card inputs, `data/climate.rds` and
+   `data/driver_priors.csv`, which the refresh never produces: the validator
+   refuses a producer candidate that holds either one, restores both from the
+   revision it builds, and checks them byte for byte against the committed
+   copies. The manifest and stamp writers, `verify_manifest.R`,
+   `verify_bundle.R` and the publisher fail if either file is missing or
+   differs (`scripts/lib/shared_inputs.R`).
 3. **Restricted publisher** may update only
    `automation/breeding-birds-release-2026`. It cannot push to `master`; a
    reviewer opens the pull request with a reviewer-authenticated GitHub session,
@@ -91,7 +98,8 @@ Before merging, require all of the following on the exact PR head:
   the common rarefaction target;
 - `manifest.json` exactly matches the runtime file set and checksums;
 - the candidate diff contains only intentional code, data, receipt, manifest, and
-  documentation changes.
+  documentation changes, and leaves `data/climate.rds` and
+  `data/driver_priors.csv` untouched.
 
 Open the candidate PR with a reviewer-authenticated GitHub session after the
 publisher reports the exact branch SHA. That PR event must start the **check**

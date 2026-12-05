@@ -43,6 +43,13 @@ if (identical(PHASE, "final") &&
   stop("Cannot generate a final release manifest without data/release_stamp.json.",
        call. = FALSE)
 }
+# The suite's shared driver-card inputs ship exactly as committed (scripts/lib/shared_inputs.R).
+source("scripts/lib/shared_inputs.R")
+shared_problems <- bird_shared_input_problems(".")
+if (length(shared_problems)) {
+  stop("Cannot generate a release manifest: ", paste(shared_problems, collapse = "; "), ".",
+       call. = FALSE)
+}
 
 app_files <- c(
   "global.R", "ui.R", "server.R",
@@ -115,6 +122,11 @@ for (pkg in keys) {
   }
 }
 if (length(setdiff(names(GEO_VERSIONS), keys))) problems <- c(problems, "missing geospatial closure")
+missing_shared <- setdiff(BIRD_SHARED_INPUTS, gsub("\\\\", "/", names(check$files)))
+if (length(missing_shared)) {
+  problems <- c(problems, paste("shared driver-card input not published:",
+                                paste(missing_shared, collapse = ", ")))
+}
 if (length(problems)) stop("MANIFEST GATE FAILED: ", paste(unique(problems), collapse = "; "), call. = FALSE)
 cat(sprintf("OK: %s manifest has %d runtime files and %d pinned packages.\n",
             PHASE, length(check$files), length(keys)))

@@ -366,6 +366,24 @@ jobs:
           set -euo pipefail
           find data data-sample -mindepth 1 -delete
           tar -xzf "$RUNNER_TEMP/candidate/breeding-birds-produced-2026.tgz"
+          # The suite's shared driver-card inputs are committed files, not refresh
+          # output (scripts/lib/shared_inputs.R). Refuse a candidate that carries
+          # either one, then restore both from this revision byte for byte.
+          shared=(data/climate.rds data/driver_priors.csv)
+          for path in "${shared[@]}"; do
+            if [[ -e "$path" || -L "$path" ]]; then
+              echo "::error title=Producer wrote a shared input::$path is committed, not produced; the refresh must never rebuild or alter it."
+              exit 1
+            fi
+          done
+          git restore --source=HEAD --worktree -- "${shared[@]}"
+          for path in "${shared[@]}"; do
+            if [[ "$(git hash-object --no-filters -- "$path")" != "$(git rev-parse --verify "HEAD:$path")" ]]; then
+              echo "::error title=Shared input differs::$path is not byte-identical to the copy committed at $GITHUB_SHA."
+              exit 1
+            fi
+          done
+          echo "Carried from $GITHUB_SHA unchanged: ${shared[*]}"
           mkdir -p "$BIRD_RAW_DIR" "$BIRD_ENV_EVIDENCE_DIR"
           tar -C "$BIRD_RAW_DIR" -xzf "$RUNNER_TEMP/raw-artifact/breeding-birds-raw-evidence-2026.tgz"
           tar -C "$BIRD_ENV_EVIDENCE_DIR" -xzf "$RUNNER_TEMP/env-artifact/breeding-birds-env-evidence-2026.tgz"
@@ -620,6 +638,16 @@ jobs:
           find data data-sample -mindepth 1 -delete
           tar --no-same-owner -xzf "$RUNNER_TEMP/candidate/breeding-birds-release-2026.tgz" \
             data data-sample docs/release.json manifest.json
+          # A candidate that lost or changed a shared driver-card input would
+          # break the climate card on deploy: it must equal this revision's copy.
+          for path in data/climate.rds data/driver_priors.csv; do
+            if [[ ! -f "$path" || -L "$path" ]] ||
+               [[ "$(git hash-object --no-filters -- "$path")" != "$(git rev-parse --verify "HEAD:$path")" ]]; then
+              echo "::error title=Shared input missing or changed::$path is missing from the validated candidate or differs from the copy committed at $GITHUB_SHA."
+              outcome="refused: $path is missing or differs from the committed copy"
+              exit 1
+            fi
+          done
           new_release=$(jq -r '.release // "missing"' docs/release.json)
           new_release_id=$(jq -r '.release_id // "missing"' docs/release.json)
           remote_head=$(git ls-remote --heads origin "refs/heads/$branch" | awk '{print $1}')

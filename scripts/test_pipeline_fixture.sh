@@ -22,6 +22,9 @@ sha256() { if command -v sha256sum >/dev/null; then sha256sum "$@"; else shasum 
 echo "== fixture ($MODE)"
 Rscript --vanilla scripts/make_pipeline_fixture.R "$FX" "$MODE"
 export BIRD_RAW_DIR="$FX/raw" BIRD_RECEIPT="$FX/receipt.json" BIRD_OUTPUT_ROOT="$ROOT"
+# This copy has no .git: its shared driver-card inputs are checked against the
+# copies committed in the repository it was made from.
+export BIRD_SHARED_INPUTS_REPO="$REPO"
 echo "== producer"
 Rscript --vanilla scripts/bundle_bird_data.R > "$FX/bundle.log" 2>&1 || { tail -20 "$FX/bundle.log"; exit 1; }
 grep -E "Bundling (PUUM|SRER|GUAN)|clusterSize (read as one|review)" "$FX/bundle.log"
