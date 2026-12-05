@@ -229,5 +229,11 @@ This app is one of ten explorers built on NEON data:
 | My Little Inverts | [cover](https://tgilbert14.github.io/NEON-My-Little-Inverts/) | [app](https://019ef4fb-c6c4-7ddf-2667-7e1021b2ef10.share.connect.posit.cloud/) |
 | NEON Cross-Product Response Atlas | [cover](https://tgilbert14.github.io/NEON-Driver-Cascade/) | [app](https://019ee1cf-a484-44eb-a181-cd495df24b3b.share.connect.posit.cloud/) |
 
+## License
+
+The code in this repository is released under the [MIT License](LICENSE): use it, change it and share it, and keep the copyright and license notice with any copy. Copyright (c) 2026 Desert Data Labs LLC.
+
+The NEON data shown here is not covered by that license. It belongs to the National Ecological Observatory Network and is used under [NEON's data policy](https://www.neonscience.org/data-samples/data-policies-citation), which asks that you cite the data product and release you use.
+
 Built by Desert Data Labs, Tucson, Arizona. Questions or feedback:
 desertdatalabs@gmail.com.
