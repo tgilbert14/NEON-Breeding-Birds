@@ -178,6 +178,26 @@ function smtLoadDone() {
   smtLoadReturnFocus = null;
 }
 
+// Leaflet 1.3.1 (the copy the R leaflet package serves) keeps a map's debounced
+// resize 'moveend' timer alive through map.remove(). The htmlwidget binding
+// removes and rebuilds the site map when a newly loaded site's map renders; if a
+// tab switch had resized the old map in the 200 ms before, the timer then fired
+// on the removed map and threw "Cannot read properties of undefined (reading
+// '_leaflet_pos')". Clear the pending resize work before removing a map.
+(function guardLeafletRemove() {
+  var L = window.L;
+  if (!L || !L.Map || L.Map.prototype.ddlRemoveGuard) return;
+  var remove = L.Map.prototype.remove;
+  L.Map.prototype.remove = function () {
+    clearTimeout(this._sizeTimer);
+    if (this._resizeRequest && L.Util && L.Util.cancelAnimFrame) {
+      L.Util.cancelAnimFrame(this._resizeRequest);
+    }
+    return remove.apply(this, arguments);
+  };
+  L.Map.prototype.ddlRemoveGuard = true;
+})();
+
 // Close any open popup on the national picker before the splash hides the map,
 // so no popup is left panning a hidden map.
 function smtClosePickerPopups() {
