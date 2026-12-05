@@ -161,6 +161,12 @@ required_files <- file.path(DATA, c(
   "release_stamp.json", "bundle_schema.json"
 ))
 assert(all(file.exists(required_files)), paste("Missing derived file(s):", paste(basename(required_files[!file.exists(required_files)]), collapse = ", ")))
+# The suite's shared driver-card inputs are not refresh output: each must be
+# present and byte-identical to the copy committed at HEAD.
+source("scripts/lib/shared_inputs.R")
+shared_problems <- bird_shared_input_problems(ROOT)
+assert(!length(shared_problems),
+       paste("Shared driver-card input check failed:", paste(shared_problems, collapse = "; ")))
 
 receipt <- jsonlite::fromJSON(file.path(DATA, "source_receipt.json"), simplifyVector = FALSE)
 assert(identical(names(receipt), c(

@@ -1,7 +1,8 @@
 #!/usr/bin/env Rscript
 # Synthetic contracts for the exact deploy-payload and Connect-manifest stamp.
 # These fixtures prove object/directory order is irrelevant while code,
-# derived-data, poster, Pages-receipt, and dependency-contract tampering fail.
+# derived-data, poster, Pages-receipt, and dependency-contract tampering fail,
+# and that a missing or changed shared driver-card input is refused.
 
 suppressPackageStartupMessages({
   library(jsonlite)
@@ -97,11 +98,26 @@ fixture_files <- function(reverse_manifest = FALSE) {
   lapply(values, charToRaw)
 }
 
+# The suite's shared driver-card inputs are payload files the writer accepts only
+# when they equal the copy committed at HEAD, so the fixture carries those bytes.
+shared_inputs <- c("data/climate.rds", "data/driver_priors.csv")
+write_committed <- function(root, relative) {
+  path <- file.path(root, relative)
+  dir.create(dirname(path), recursive = TRUE, showWarnings = FALSE)
+  status <- system2("git", c("cat-file", "blob", shQuote(paste0("HEAD:", relative))),
+                    stdout = path)
+  assert(identical(as.integer(status), 0L) && file.info(path)$size > 0,
+         paste("Cannot read the committed copy of", relative))
+}
+
 make_fixture <- function(root, reverse = FALSE) {
   files <- fixture_files(reverse_manifest = reverse)
   paths <- names(files)
   if (reverse) paths <- rev(paths)
   for (relative in paths) write_bytes(file.path(root, relative), files[[relative]])
+  for (relative in if (reverse) rev(shared_inputs) else shared_inputs) {
+    write_committed(root, relative)
+  }
 }
 
 run_writer <- function(root, mode, expect_success) {
@@ -267,7 +283,28 @@ pages_original <- read_bytes(pages_stamp)
 write_bytes(pages_stamp, c(pages_original, charToRaw("tamper\n")))
 run_writer(root_a, "verify", expect_success = FALSE)
 
+# Even write mode, which accepts any payload, refuses a tree whose shared
+# driver-card input is missing or differs from the committed copy (refresh run
+# 47555756163 stamped a candidate that had lost both files).
+for (relative in shared_inputs) {
+  path <- file.path(root_b, relative)
+  original <- read_bytes(path)
+  write_bytes(path, c(original, charToRaw("tamper\n")))
+  output <- run_writer(root_b, "write", expect_success = FALSE)
+  assert(any(grepl(paste(relative, "differs from the copy committed at HEAD"), output, fixed = TRUE)),
+         paste("The stamp writer did not name the changed shared input", relative))
+  unlink(path)
+  output <- run_writer(root_b, "write", expect_success = FALSE)
+  assert(any(grepl(paste(relative, "is missing"), output, fixed = TRUE)),
+         paste("The stamp writer did not name the missing shared input", relative))
+  write_bytes(path, original)
+  run_writer(root_b, "write", expect_success = TRUE)
+  assert(identical(read_bytes(file.path(root_b, "data", "release_stamp.json")), stamp_b),
+         "Restoring the committed shared input does not restore the stamp.")
+}
+
 cat(paste(
   "OK: schema-v3 stamp is order-invariant, cycle-free, rejects code/data/poster/Pages",
-  "tampering, and rejects manifest package/platform/metadata tampering.\n"
+  "tampering, rejects manifest package/platform/metadata tampering, and refuses a",
+  "missing or changed shared driver-card input.\n"
 ))

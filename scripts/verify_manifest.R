@@ -46,6 +46,10 @@ expected_files <- sort(unique(c(
 )))
 expected_files <- expected_files[file.exists(expected_files) & !dir.exists(expected_files)]
 
+# The suite's shared driver-card inputs must be deployed exactly as committed.
+source("scripts/lib/shared_inputs.R")
+for (problem in bird_shared_input_problems(".")) note(problem)
+
 manifest <- tryCatch(
   jsonlite::fromJSON("manifest.json", simplifyVector = FALSE),
   error = function(error) error
@@ -67,6 +71,11 @@ if (inherits(manifest, "error")) {
     manifest_files <- gsub("\\\\", "/", names(files))
     if (!"data/release_stamp.json" %in% manifest_files) {
       note("manifest does not deploy the deterministic release-instance stamp")
+    }
+    missing_shared <- setdiff(BIRD_SHARED_INPUTS, manifest_files)
+    if (length(missing_shared)) {
+      note(sprintf("manifest does not deploy the shared driver-card input(s): %s",
+                   paste(missing_shared, collapse = ",")))
     }
     if (!identical(sort(manifest_files), expected_files)) {
       note(sprintf(

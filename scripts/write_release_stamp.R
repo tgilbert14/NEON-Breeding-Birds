@@ -47,6 +47,14 @@ if (length(missing_inputs)) {
   stop("Cannot stamp a release without both receipts and a preliminary manifest: ",
        paste(missing_inputs, collapse = ", "), call. = FALSE)
 }
+# The suite's shared driver-card inputs are payload files that a refresh carries
+# exactly as committed; never stamp a tree without them or with altered bytes.
+source("scripts/lib/shared_inputs.R")
+shared_problems <- bird_shared_input_problems(ROOT)
+if (length(shared_problems)) {
+  stop("Cannot stamp a release: ", paste(shared_problems, collapse = "; "), ".",
+       call. = FALSE)
+}
 
 source_receipt <- jsonlite::fromJSON(source_path, simplifyVector = FALSE)
 environment_receipt <- jsonlite::fromJSON(environment_path, simplifyVector = FALSE)
