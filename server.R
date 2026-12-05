@@ -392,16 +392,16 @@ server <- function(input, output, session) {
         hero(sb$n_species, "species", icon="feather", tone="navy",
           info=info_pop("Species", p("The number of different eligible bird species ", tags$b("detected"), " here across supported point counts. 'Detected' matters: a species can be present and still be missed, so observed richness is not a complete inventory."))),
         hero(sb$n_points, "count points", icon="geo", tone="pine",
-          info=info_pop("Count points", p("The fixed spots where an observer stands and records every bird detected by sight or sound in a ", tags$b("6-minute count"), ". NEON returns to the same points each breeding season."))),
+          info=info_pop("Count points", p("The fixed spots where an observer stands and records every bird detected by sight or sound in a ", tags$b("6-minute count", .noWS = "outside"), ". NEON returns to the same points each breeding season."))),
         hero(sb$birds_per_count, "birds / count", icon="soundwave", tone="gold",
-          info=info_pop("Birds per count", p("Average birds tallied in one 6-minute count, a ", tags$b("detection index, not a population"), ". Loud, conspicuous species inflate it; quiet, skulking ones are undercounted, so it can't be compared between species as abundance."),
-            p(tags$b("Flyovers are excluded operationally."), " A detection method containing ‘flyover’ means a bird was recorded passing overhead; those rows do not enter this on-point community detection index",
-              if (!is.null(sb$flyover_birds) && sb$flyover_birds > 0) HTML(sprintf(", %s flyover bird%s retained in the audit here", fmt_int(sb$flyover_birds), if (sb$flyover_birds == 1) "" else "s")), "."),
+          info=info_pop("Birds per count", p("Average birds tallied in one 6-minute count, a ", tags$b("detection index, not a population", .noWS = "outside"), ". Loud, conspicuous species inflate it; quiet, skulking ones are undercounted, so it can't be compared between species as abundance."),
+            p(tags$b("Flyovers are excluded operationally."), paste0(" A detection method containing ‘flyover’ means a bird was recorded passing overhead; those rows do not enter this on-point community detection index",
+              if (!is.null(sb$flyover_birds) && sb$flyover_birds > 0) sprintf(", %s flyover bird%s retained in the audit here", fmt_int(sb$flyover_birds), if (sb$flyover_birds == 1) "" else "s") else "", ".")),
             if ((sb$n_detections_without_count %||% 0L) > 0L)
               p(tags$b("Unavailable here."), sprintf(" %s eligible detections have no recorded cluster size, so the number of birds in them is unknown and is not counted as zero. They still count toward species, detection frequency, and Chao2.", fmt_int(sb$n_detections_without_count))),
             if (!is.null(read_as_one_caveat(sb))) p(class = "pop-caveat", read_as_one_caveat(sb)))),
         hero(sb$n_visits, "point-counts run", icon="clipboard-check", tone="terra",
-          info=info_pop("Point-counts run", p("The total number of ", tags$b("6-minute counts"), " performed here. A point counted twice in one year counts as two. This is the effort behind the ", tags$b("birds / count"), " average.")))))
+          info=info_pop("Point-counts run", p("The total number of ", tags$b("6-minute counts", .noWS = "outside"), " performed here. A point counted twice in one year counts as two. This is the effort behind the ", tags$b("birds / count", .noWS = "outside"), " average.")))))
   })
 
   # ---- Overview ----
@@ -514,7 +514,7 @@ server <- function(input, output, session) {
       "interval unavailable (insufficient singleton signal)"
     # Chao2 estimate and, when singleton support exists, its analytic 95% CI.
     chao_pop <- info_pop("Chao2 estimate",
-      p(tags$b("Bias-corrected Chao2"), " estimates ", tags$b(sprintf("%.0f", ch$chao2)), " species from valid-count incidence (", tags$b(ci_clause), "). This is an extrapolation, not a census of species at the site."),
+      p(tags$b("Bias-corrected Chao2"), " estimates ", tags$b(sprintf("%.0f", ch$chao2)), " species from valid-count incidence (", tags$b(ci_clause, .noWS = "outside"), "). This is an extrapolation, not a census of species at the site."),
       if (ch$unstable) p(class="pop-caveat", bsicons::bs_icon("exclamation-triangle"),
         sprintf(" The point estimate does not lead because %s (Q1 = %d, Q2 = %d). Read the interval, coverage, and support rather than the single point estimate.", ch$suppressed_reason, ch$Q1, ch$Q2)),
       p(class="pop-caveat", richness_minimum_text()))
@@ -1055,9 +1055,9 @@ server <- function(input, output, session) {
   output$aboutPanel <- renderUI({
     div(class="about-wrap",
       div(class="about-card", h4("\U0001F426 What this is"),
-        p("An (unofficial) explorer for NEON's ", tags$b("Breeding landbird point counts"), " (", tags$code("DP1.10003.001"), "). At each point, an observer records every bird detected by sight or sound in a ", tags$b("6-minute count"), ", with the distance to each, once or twice each breeding season. Only records from minutes 1–6 enter the metrics; NEON minute 88 incidentals and missing or unknown minute values remain auditable but are excluded.")),
+        p("An (unofficial) explorer for NEON's ", tags$b("Breeding landbird point counts", .noWS = "outside"), " (", tags$code("DP1.10003.001", .noWS = "outside"), "). At each point, an observer records every bird detected by sight or sound in a ", tags$b("6-minute count", .noWS = "outside"), ", with the distance to each, once or twice each breeding season. Only records from minutes 1–6 enter the metrics; NEON minute 88 incidentals and missing or unknown minute values remain auditable but are excluded.")),
       div(class="about-card", h4(bs_icon("soundwave"), " Detection index, not population"),
-        p("Raw point-count totals are ", tags$b("detection-confounded"), ": a loud, conspicuous species and a quiet, skulking one at the same true density produce different counts. So the abundance axis here is a ", tags$b("detection index"), " (birds per point-count), never a population."),
+        p("Raw point-count totals are ", tags$b("detection-confounded", .noWS = "outside"), ": a loud, conspicuous species and a quiet, skulking one at the same true density produce different counts. So the abundance axis here is a ", tags$b("detection index", .noWS = "outside"), " (birds per point-count), never a population."),
         p(tags$b("Cluster sizes."), sprintf(" Birds per count needs a count on every detection. At %s, NEON crews wrote a cluster size only for groups in %s and left single birds blank; the protocol counts a single bird as 1, so the index reads those blanks as one bird, and the site page, map and gradient cards, search captions and reports say so. A blank count anywhere else leaves birds per count unavailable, never zero, while the detection still counts toward species and detection frequency.",
           paste(unique(BIRD_CLUSTER_READ_AS_ONE$site), collapse = ", "),
           paste(BIRD_CLUSTER_READ_AS_ONE$year, collapse = ", "))),
@@ -1067,8 +1067,8 @@ server <- function(input, output, session) {
         p(BIRD_PROTECTED_CAVEAT)),
       div(class="about-card", h4(bs_icon("globe-americas"), " Across the continent (climate gradient)"),
         p("NEON runs this same protocol at ", tags$b("47 sites"), " from arctic tundra to Hawai'i and Caribbean forests. The ", tags$b("Across the continent"), " tab places sites with complete realized-month support by their ", tags$b("breeding-season temperature"), " against their bird community; unsupported site temperatures stay explicit and are never imputed."),
-        p("The public comparison uses bird counts from ", tags$b("2017–2024 only"), ". Richness is ", tags$b("rarefied to a common number of valid six-minute counts"), " (incidence rarefaction; Colwell et al. 2012), which standardizes count-sample size only. Completeness, detectability, repeated-place structure, biome, latitude, and spatiotemporal sampling can still differ. It is a descriptive ", tags$b("space-for-time"), " comparison, not one site warming. Precipitation is shown only where at least one complete calendar year exists; missing values are never imputed."),
-        p("The per-site ", tags$b("season"), " panel places the breeding-count window on the site's green-up and temperature year, context for ", tags$em("when"), " counts happen, not a bird-vs-environment driver model (counts run only once or twice a year). Environment data: air temperature ", tags$code("DP1.00002.001"), ", precipitation ", tags$code("DP1.00044.001"), ", plant phenology ", tags$code("DP1.10055.001"), ".")),
+        p("The public comparison uses bird counts from ", tags$b("2017–2024 only", .noWS = "outside"), ". Richness is ", tags$b("rarefied to a common number of valid six-minute counts", .noWS = "outside"), " (incidence rarefaction; Colwell et al. 2012), which standardizes count-sample size only. Completeness, detectability, repeated-place structure, biome, latitude, and spatiotemporal sampling can still differ. It is a descriptive ", tags$b("space-for-time", .noWS = "outside"), " comparison, not one site warming. Precipitation is shown only where at least one complete calendar year exists; missing values are never imputed."),
+        p("The per-site ", tags$b("season", .noWS = "outside"), " panel places the breeding-count window on the site's green-up and temperature year, context for ", tags$em("when", .noWS = "outside"), " counts happen, not a bird-vs-environment driver model (counts run only once or twice a year). Environment data: air temperature ", tags$code("DP1.00002.001", .noWS = "outside"), ", precipitation ", tags$code("DP1.00044.001", .noWS = "outside"), ", plant phenology ", tags$code("DP1.10055.001", .noWS = "outside"), ".")),
       div(class="about-card", h4(bs_icon("table"), " Data dictionary & downloads"),
         p("Every CSV download carries a documented column. The ", tags$b("site-wide detection audit"), " includes every privacy-safe detection row: eligible records, flyover-only and coarse-identification-only records, unsafe taxonomy, and all held minute/visit rows. Canonical biological-species units sit beside the exact reported taxonomy. The ", tags$b("codebook"), " defines every column and its missing-value meaning."),
         if (!is.null(rv$site))
@@ -1078,7 +1078,7 @@ server <- function(input, output, session) {
       div(class="about-card", h4(bs_icon("award"), " Data attribution & license"),
         p(class="caveat",
           "Built with data from the National Ecological Observatory Network (NEON), a U.S. National Science Foundation program operated by Battelle. NEON data are provided under a Creative Commons Attribution 4.0 International (CC BY 4.0) license (",
-          tags$a(href="https://creativecommons.org/licenses/by/4.0/", target="_blank", "creativecommons.org/licenses/by/4.0"),
+          tags$a(href="https://creativecommons.org/licenses/by/4.0/", target="_blank", "creativecommons.org/licenses/by/4.0", .noWS = "outside"),
           "). This app aggregates and derives summary metrics from the raw NEON data products; the underlying measurements are unaltered. It is an independent, unofficial tool and is not endorsed by NEON, Battelle, or the NSF.")),
       div(class="about-card about-suite-card",
         h4(bs_icon("stars"), " Explore the NEON Explorer Suite"),
