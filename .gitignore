@@ -22,3 +22,11 @@ Thumbs.db
 !.env.example
 .Renviron
 .Renviron.*
+
+# deploy tooling and per-user agent settings
+rsconnect/
+.claude/settings.local.json
+
+# local scratch
+/scratch/
+*.log

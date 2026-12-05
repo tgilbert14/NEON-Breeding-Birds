@@ -45,7 +45,7 @@ body {
 }
 
 /* ---- Fraunces serif on display surfaces only (body stays Rubik) ------------ */
-.app-title, .brand-title, .tab-head-text h4, .card-header, .splash h3,
+.app-title, .brand-title, .tab-head-text h2, .card-header, .splash h3,
 .hs-v, .qc-id, .stat-value, .about-card h4, .home-btn > div:first-of-type {
   font-family: 'Fraunces', Georgia, 'Times New Roman', serif !important;
   font-optical-sizing: auto; letter-spacing: 0;
@@ -191,12 +191,17 @@ body {
 [data-bs-theme="dark"] .card-header:has(.nav-tabs) { background: #2b2318 !important; }
 [data-bs-theme="dark"] .brand-title,
 [data-bs-theme="dark"] .bio-links-title,
-[data-bs-theme="dark"] .tab-head-text h4,
+[data-bs-theme="dark"] .tab-head-text h2,
 [data-bs-theme="dark"] .hr-indiv-lab,
 [data-bs-theme="dark"] .stat-sub { color: var(--pine) !important; }
 [data-bs-theme="dark"] .tab-intro .bi,
 [data-bs-theme="dark"] .chart-hint .bi { color: var(--goldfinch) !important; }
 [data-bs-theme="dark"] .chart-insight { background: linear-gradient(180deg, #2e2820 0%, var(--paper) 100%) !important; }
+/* --pine turns into the cream text colour in dark mode, and the Overview doors
+   paint their background with it under white text: keep the doors dark. */
+[data-bs-theme="dark"] .home-btn { background: #2e2820; border-color: #3d352a; }
+[data-bs-theme="dark"] .home-btn:hover { background: #3a3024; }
+[data-bs-theme="dark"] .home-btn small { color: #cabfa8 !important; }
 [data-bs-theme="dark"] .form-control,
 [data-bs-theme="dark"] .form-select,
 [data-bs-theme="dark"] .selectize-input,
@@ -439,6 +444,11 @@ body {
 /* keep the temp radios from pushing a giant bottom margin in the bar */
 .tb-temp .form-group, .tb-temp .shiny-input-container { width:auto; margin:0; }
 .tb-temp .shiny-options-group { display:flex; align-items:center; gap:2px; margin:0; }
+/* Bootstrap's radio-group rule lifts the options group by calc(-.15em - border)
+   and the inline-radio rule insets each label by 1.5em; both beat the two rules
+   around this one, which left the dots 2 px high and far from the thermometer. */
+.tb-temp .shiny-input-radiogroup.shiny-input-radiogroup label ~ .shiny-options-group { margin-top:0; }
+.tb-temp .shiny-options-group > label.radio-inline { padding:0 7px; }
 .tb-temp .radio, .tb-temp .radio-inline, .tb-temp .form-check {
   min-height:44px; display:inline-flex; align-items:center; margin:0 !important;
 }
@@ -446,13 +456,20 @@ body {
   min-height:44px; display:inline-flex; align-items:center; padding:0 7px;
   font-size:13px; font-weight:600; color:var(--ink); margin:0;
 }
+/* Bootstrap's float + negative margin on .form-check-input would lift the dot
+   above-left of its label; keep it inline, centred beside the text. */
+.tb-temp input[type=radio], .tb-temp .radio-inline input[type=radio],
+.tb-temp .form-check .form-check-input { float:none; position:static; flex:0 0 auto; margin:0 5px 0 0; }
+/* the group label is screen-reader only; it must not take a 44 px row above the dots */
+.tb-temp .control-label { position:absolute; min-height:0; padding:0; margin:0; }
 .tb-theme .form-check, .tb-theme .bslib-input-dark-mode { min-height:44px; display:flex; align-items:center; margin:0; }
 .tb-help { min-width:44px; min-height:44px; display:inline-flex; align-items:center; justify-content:center; }
 @media (max-width:600px) {
   .top-bar { padding:8px 2px 10px; }
   .tb-title, .tb-temp-lab, .tb-theme-lab, .tb-help-label { display:none; }
   .top-bar-actions { gap:6px; }
-  .tb-temp label, .tb-temp .form-check-label { padding:0 5px; }
+  .tb-temp label, .tb-temp .form-check-label,
+  .tb-temp .shiny-options-group > label.radio-inline { padding:0 5px; }
   .tb-help { width:44px; padding:0; font-size:0; }
   .tb-help .bi { font-size:16px; }
 }
@@ -476,7 +493,10 @@ body {
 .spw-sel { flex:1 1 280px; min-width:0; }
 .spw-sel label, .spw-sel .control-label { color:var(--ink); font-weight:600; font-size:13px; }
 .spw-surprise { min-height:44px; white-space:nowrap; }
-@media (max-width:560px) { .spw-row { flex-direction:column; align-items:stretch; } .spw-surprise { width:100%; } }
+/* In the stacked phone row the 280px basis would become a height and leave a
+   tall blank band between the picker and Surprise me. */
+@media (max-width:560px) { .spw-row { flex-direction:column; align-items:stretch; }
+  .spw-sel { flex:0 0 auto; } .spw-surprise { width:100%; } }
 
 /* ---- hero band: change-site + report links read as actions, not labels --- */
 .hero-title .hero-change, .hero-title .hero-report { font-size:12.5px; }
@@ -484,6 +504,21 @@ body {
   .hero-title { flex-wrap:wrap; gap:6px 10px; }
   .hero-title .hero-change, .hero-title .hero-report { padding-left:0; border-left:0; }
 }
+@media (max-width:576px) {
+  .hero-title .hero-change, .hero-title .hero-report { display:inline-flex; align-items:center; min-height:44px; }
+}
+/* the site name is the page h1 once a site loads; keep the banner's look */
+.hero-title .hero-title-h { font-size:inherit; font-weight:700; line-height:inherit;
+  color:inherit; font-family:inherit; margin:0; }
+
+/* national picker popup: Explore / About are 44 px block buttons */
+.leaflet-popup-content .pm-pop-btn { display:flex; align-items:center; justify-content:center;
+  width:100%; min-height:44px; margin-top:8px; padding:6px 12px; border-radius:8px;
+  font-weight:700; text-decoration:none; text-align:center; }
+.leaflet-popup-content .pm-pop-explore { background:#c1502e; border:1px solid #c1502e; color:#fff; }
+.leaflet-popup-content .pm-pop-explore:hover, .leaflet-popup-content .pm-pop-explore:focus-visible { background:#a23f22; border-color:#a23f22; color:#fff; }
+.leaflet-popup-content .pm-pop-about { background:#fffdf6; border:1px solid #c9bda4; color:#2b2722; font-weight:600; }
+.leaflet-popup-content .pm-pop-about:hover, .leaflet-popup-content .pm-pop-about:focus-visible { border-color:#2b2722; color:#2b2722; }
 
 /* ---- interaction and loading contract ---------------------------------- */
 .load-overlay[aria-hidden="true"] { display:none !important; }
@@ -537,3 +572,17 @@ body.brd-loading { overflow:hidden; }
   }
   .load-overlay { background:Canvas !important; }
 }
+
+/* Survey design notes in the "About this site" card (NEON issue-log notes). */
+.site-info .si-notes { margin: 4px 0 0; padding-left: 18px; font-size: 0.86rem; line-height: 1.4; color: var(--ink2, #4a443c); }
+.site-info .si-notes li { margin: 2px 0; }
+
+/* Footer suite directory (suite_directory_nav() in global.R), as the Small
+   Mammal Tracker draws it: one centred row of the ten explorers, this app
+   marked and unlinked. */
+.suite-dir { margin: 14px auto 6px; max-width: 920px; }
+.suite-dir-list { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap;
+  justify-content: center; gap: 4px 14px; font-size: 12.5px; }
+.suite-dir-list a, .suite-dir-self { display: inline-block; padding: 6px 2px; min-height: 24px; }
+.ddl-footer .suite-dir-list a { font-weight: 600; }
+.suite-dir-self { color: var(--ink); font-weight: 700; }
