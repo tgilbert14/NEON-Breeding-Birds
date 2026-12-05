@@ -1079,3 +1079,7 @@ svg.smt-pin-lines {
 .clim-table-wrap { overflow-x: auto; }
 .clim-table { font-size: 12.5px; width: 100%; }
 .clim-table th, .clim-table td { padding: 4px 6px; }
+
+/* A site code in a dialog title takes the title's own colour: the muted grey
+   it carries in body text is hard to read on the coloured header. */
+.modal-header .si-code { color: inherit; opacity: .8; }

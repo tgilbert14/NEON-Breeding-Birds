@@ -3268,7 +3268,7 @@
       "checksum": "f08c76db7a55266fc991d10a75a21bb2"
     },
     "data/release_stamp.json": {
-      "checksum": "6212941e2bbef386d735c1829fe53aec"
+      "checksum": "bc02cce00833f458dec3bc1672ac321e"
     },
     "data/search_index.rds": {
       "checksum": "a93f309592586c3269a316697b60a913"
@@ -3478,7 +3478,7 @@
       "checksum": "3023a17e52f81db87c2c7f4b523ea6b3"
     },
     "www/styles.css": {
-      "checksum": "4bede64c0e77a8e1af8dab9705c845ce"
+      "checksum": "72679d8467d2ede37a49aa51a654b106"
     },
     "www/vendor/html-to-image/html-to-image.js": {
       "checksum": "8c69fd08591f0c8b77996c381f40e5d3"
