@@ -23,8 +23,11 @@ bird_poster <- function() {
             class = "brd-poster-suite-link",
             href = "https://tgilbert14.github.io/NEON-Driver-Cascade/",
             target = "_blank", rel = "noopener",
-            "Whole suite: ", tags$strong("NEON Cross-Product Response Atlas"),
-            tags$span(`aria-hidden` = "true", " ↗")
+            tags$span(
+              class = "brd-poster-suite-label",
+              "Whole suite: ", tags$strong("NEON Cross-Product Response Atlas"),
+              tags$span(class = "brd-poster-suite-arrow", `aria-hidden` = "true", " ↗")
+            )
           )
         )
       ),

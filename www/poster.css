@@ -97,7 +97,11 @@
   border-radius: 50%;
   vertical-align: -1px;
 }
-.brd-poster-nav { display: flex; }
+/* The Atlas route wraps inside its own cell, and drops under the brand when
+   that cell would be too narrow to read. On one unbreakable line it ran past
+   the poster edge on phones and over the art at tablet and laptop widths. */
+.brd-poster-topline { flex-wrap: wrap; row-gap: 0; }
+.brd-poster-nav { display: flex; flex: 1 1 110px; justify-content: flex-end; min-width: 0; }
 .brd-poster-suite-link {
   min-height: 44px;
   display: inline-flex;
@@ -105,11 +109,13 @@
   color: var(--brd-poster-paper-2);
   font-size: 9.5px;
   font-weight: 650;
+  line-height: 1.3;
+  text-align: right;
   text-decoration: none;
-  white-space: nowrap;
 }
+.brd-poster-suite-label { text-wrap: balance; }
 .brd-poster-suite-link strong { margin-left: 3px; color: var(--brd-poster-sky); }
-.brd-poster-suite-link span { color: var(--brd-poster-rust); }
+.brd-poster-suite-arrow { color: var(--brd-poster-rust); }
 .brd-poster-suite-link:hover strong { color: #cce8f2; }
 .brd-poster-suite-link:focus-visible {
   outline: 3px solid var(--brd-poster-gold);
