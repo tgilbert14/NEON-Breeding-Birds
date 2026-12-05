@@ -3257,7 +3257,7 @@
       "checksum": "f08c76db7a55266fc991d10a75a21bb2"
     },
     "data/release_stamp.json": {
-      "checksum": "49c1c659aa97916791f475ff21c7d8f2"
+      "checksum": "1be60a7837285d055410e92406be56ae"
     },
     "data/search_index.rds": {
       "checksum": "a93f309592586c3269a316697b60a913"
@@ -3416,7 +3416,7 @@
       "checksum": "132c66b817df99243d929eb81f820888"
     },
     "global.R": {
-      "checksum": "98a42727afe383bf292bcfcaaa0c2d92"
+      "checksum": "810fb5206baa980570e2b89c184ef2f7"
     },
     "R/bird_evidence_contract.R": {
       "checksum": "500a830abb447bb37ac104c7d362e555"
@@ -3434,13 +3434,13 @@
       "checksum": "7b5db36b8a63e9276dc2c5eea54b5517"
     },
     "server.R": {
-      "checksum": "a3bc2ae29397c8d744613f30aee198d8"
+      "checksum": "baded19a226e1fd10b71c10a628f86e4"
     },
     "ui.R": {
-      "checksum": "a888f4609ad91701afd2a27f319b62a4"
+      "checksum": "4d64da34c2ee10ea573fed0aff6b612b"
     },
     "www/app.js": {
-      "checksum": "5919ad213ecf708d5c853f79e9318034"
+      "checksum": "9bd98cd765ab58918db03ebb9e15c492"
     },
     "www/assets/birds-living-poster-v1-840.webp": {
       "checksum": "b5821f0d9ffedb61e3c9a0eda307e498"
@@ -3452,13 +3452,13 @@
       "checksum": "2a1e87d60a7070e7c09e7ff36e9634d0"
     },
     "www/bird.css": {
-      "checksum": "ca2141bca0c256aee87732199f087954"
+      "checksum": "8961f3086b984d69fded040e3eac92ff"
     },
     "www/pincards.js": {
       "checksum": "51067e370397cfe8251d82e5acddf036"
     },
     "www/poster.css": {
-      "checksum": "6db80769bb71aacb58173c5eaa7a9729"
+      "checksum": "3023a17e52f81db87c2c7f4b523ea6b3"
     },
     "www/styles.css": {
       "checksum": "b1a100e49d1af34873998541c341aef9"
