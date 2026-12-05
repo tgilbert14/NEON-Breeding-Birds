@@ -1111,4 +1111,26 @@ if (length(site_files) == 47L && identical(readRDS(site_files[1])$meta$release, 
         "HARV map richness is rarefied to 27 counts: HARV_024 47.0 against HARV_001 36.3")
 }
 
+# ---- the site's stated climate driver (R/climate.R) --------------------------
+source("R/climate.R")
+clim_b <- climate_load("data/climate.rds")
+clim_feed <- readRDS("data/annual_signals.rds")
+clim_feed <- clim_feed[clim_feed$signal == "bird_index", ]
+clim_card <- function(s) {
+  f <- clim_feed[clim_feed$site == s & !clim_feed$thin & is.finite(clim_feed$value), c("year", "value")]
+  t <- climate_driver_test(clim_b, s, "bird_index", f, explore = c(precip_gs = 0L), nperm = 300L)
+  list(test = t, lines = climate_card_lines(t, "Birds per count", "breeding birds", up = "were higher", down = "were lower"))
+}
+cs <- clim_card("SRER"); ch <- clim_card("HARV")
+check(identical(cs$test$links$driver[cs$test$links$role == "lead"], "precip_winter") &&
+        grepl("Expected main driver: October to March rain", cs$lines$driver, fixed = TRUE),
+      "Santa Rita's bird card states October to March rain as the expected main driver")
+check(identical(ch$lines$tier, "none") && grepl("No weather driver is stated", ch$lines$driver, fixed = TRUE),
+      "a forest site's bird card states no weather driver")
+check(!grepl("drives|causes|explains", paste(unlist(cs$lines), collapse = " ")),
+      "the card never says drives, causes or explains")
+lp <- label_positions(c(248, 258, 24, 455), c(-3.9, -4.2, -4.2, 23.8))
+check(lp[1] != lp[2] && identical(label_positions(10, 3), "top center"),
+      "label_positions puts the years of close points on different sides")
+
 cat(sprintf("OK: %d fail-closed bird science helper checks passed.\n", n_checks))

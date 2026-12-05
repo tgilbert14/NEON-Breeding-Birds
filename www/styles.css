@@ -1065,3 +1065,17 @@ svg.smt-pin-lines {
   .about-suite-card { grid-column: auto; }
   .suite-app-grid { grid-template-columns: 1fr; }
 }
+
+/* the site's stated climate driver: three lines and one link */
+.ec-climate { margin-bottom: 16px; }
+.ec-clim-line { font-size: 14.5px; line-height: 1.45; color: var(--ink); margin-top: 6px; }
+.ec-clim-setting { font-weight: 800; }
+.ec-clim-caveat { color: var(--muted); font-size: 13.5px; }
+.ec-clim-more { margin-top: 9px; font-size: 13px; }
+.ec-clim-more a { color: var(--ec-rail); font-weight: 700; text-decoration: underline; }
+.ec.rail-weak .ec-clim-more a { color: var(--ink); }
+.clim-note, .clim-context { font-size: 13px; line-height: 1.5; color: var(--muted); margin: 8px 0; }
+.clim-note b { color: var(--ink); }
+.clim-table-wrap { overflow-x: auto; }
+.clim-table { font-size: 12.5px; width: 100%; }
+.clim-table th, .clim-table td { padding: 4px 6px; }

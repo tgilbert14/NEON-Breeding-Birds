@@ -3114,8 +3114,14 @@
     "data/bundle_schema.json": {
       "checksum": "75e5c581e4db9e2eb6887857ab22e71a"
     },
+    "data/climate.rds": {
+      "checksum": "7996ccc3a5c60d351502d88b960cac1c"
+    },
     "data/cross_site.rds": {
       "checksum": "9925f1a35cd41881ede9bf89a8bb94bb"
+    },
+    "data/driver_priors.csv": {
+      "checksum": "fbe7a486cdfa6de7ff5a74a4c9256d55"
     },
     "data/env/ABBY.rds": {
       "checksum": "8383cacd73c94a4d1bf00c88bf722e9b"
@@ -3262,7 +3268,7 @@
       "checksum": "f08c76db7a55266fc991d10a75a21bb2"
     },
     "data/release_stamp.json": {
-      "checksum": "a522edbd27279c8f5910f8955f84cf1f"
+      "checksum": "6212941e2bbef386d735c1829fe53aec"
     },
     "data/search_index.rds": {
       "checksum": "a93f309592586c3269a316697b60a913"
@@ -3421,13 +3427,16 @@
       "checksum": "132c66b817df99243d929eb81f820888"
     },
     "global.R": {
-      "checksum": "a38f803d19b368a0e5a503b97a08458c"
+      "checksum": "6853e7181943c69afcf521fadf0c0c3f"
     },
     "R/bird_evidence_contract.R": {
       "checksum": "500a830abb447bb37ac104c7d362e555"
     },
     "R/bird_helpers.R": {
-      "checksum": "d6b854c9bed65edfdec6cf0d45a2aefb"
+      "checksum": "531e95a808e4eb306ee23e9ef69ed3d4"
+    },
+    "R/climate.R": {
+      "checksum": "969b6ac65549e6843dacb51fe1747588"
     },
     "R/env_helpers.R": {
       "checksum": "5df19ace37023400a022985e9bc684dd"
@@ -3442,10 +3451,10 @@
       "checksum": "5ae654cb9aad82eaa41f362fec27ef9d"
     },
     "server.R": {
-      "checksum": "f67bec439f445084fc08294e4dfe67b3"
+      "checksum": "7944476b2619b274eef8649aba176bbd"
     },
     "ui.R": {
-      "checksum": "c473d3e28213f402d430340da2a280f0"
+      "checksum": "0ca55923ed102a2f031aa6c58841c76e"
     },
     "www/app.js": {
       "checksum": "9bd98cd765ab58918db03ebb9e15c492"
@@ -3469,7 +3478,7 @@
       "checksum": "3023a17e52f81db87c2c7f4b523ea6b3"
     },
     "www/styles.css": {
-      "checksum": "b1a100e49d1af34873998541c341aef9"
+      "checksum": "4bede64c0e77a8e1af8dab9705c845ce"
     },
     "www/vendor/html-to-image/html-to-image.js": {
       "checksum": "8c69fd08591f0c8b77996c381f40e5d3"
