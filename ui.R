@@ -206,6 +206,8 @@ ui <- bslib::page_fillable(
           h2("How many species were detected here?"),
           p("Observed richness, a bias-corrected incidence Chao2 extrapolation, and the complete valid physical-count ledger behind both."),
           span(class = "scope-chip scope-site", bs_icon("geo-alt-fill"), " Showing this site only"))),
+        # the site's stated climate driver, year against year
+        uiOutput("climateDriver"),
         layout_columns(col_widths = c(7, 5),
           card(full_screen = TRUE,
             card_head("graph-up", "Species accumulation (by valid six-minute count)",

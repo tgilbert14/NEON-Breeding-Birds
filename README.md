@@ -102,6 +102,10 @@ On a phone the poster and every tab stack into one column:
 
 ## How the numbers work
 
+### This site's climate driver
+
+The Community tab opens with three lines: the site's climate setting (set by rule from 30-year normals), the driver stated for that setting in `data/driver_priors.csv` before any test, and what this site's yearly birds per valid count shows against it, thin years left out. For most settings no weather driver is stated, because a count index cannot separate how many birds there were from how easy they were to detect, and the card says so. Where one is stated (wet winters in the deserts and California woodland), it is shown with its years and its p. Weather is Daymet v4 R1, 1991 to 2025. Under 6 years no correlation is shown.
+
 The definitions below are the app's own wording, from its info buttons, How it
 works panel and codebook. The full contract is
 [`docs/SCIENCE-CONTRACT.md`](docs/SCIENCE-CONTRACT.md).

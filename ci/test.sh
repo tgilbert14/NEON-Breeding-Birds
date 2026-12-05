@@ -53,6 +53,8 @@ node scripts/check_custom_message_handlers.mjs
 # The numbers: helper maths, evidence privacy, the environment batch
 # producer and its oracle, and the release stamp contract.
 Rscript --vanilla scripts/test_helpers.R
+# The shared climate method: settings, seasons, the stated driver table.
+Rscript --vanilla scripts/test_climate.R
 Rscript --vanilla scripts/test_bird_evidence_privacy.R
 Rscript --vanilla scripts/test_env_helpers.R
 Rscript --vanilla scripts/test_env_batching.R
