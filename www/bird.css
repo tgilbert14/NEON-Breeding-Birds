@@ -562,3 +562,13 @@ body.brd-loading { overflow:hidden; }
 /* Survey design notes in the "About this site" card (NEON issue-log notes). */
 .site-info .si-notes { margin: 4px 0 0; padding-left: 18px; font-size: 0.86rem; line-height: 1.4; color: var(--ink2, #4a443c); }
 .site-info .si-notes li { margin: 2px 0; }
+
+/* Footer suite directory (suite_directory_nav() in global.R), as the Small
+   Mammal Tracker draws it: one centred row of the ten explorers, this app
+   marked and unlinked. */
+.suite-dir { margin: 14px auto 6px; max-width: 920px; }
+.suite-dir-list { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap;
+  justify-content: center; gap: 4px 14px; font-size: 12.5px; }
+.suite-dir-list a, .suite-dir-self { display: inline-block; padding: 6px 2px; min-height: 24px; }
+.ddl-footer .suite-dir-list a { font-weight: 600; }
+.suite-dir-self { color: var(--ink); font-weight: 700; }

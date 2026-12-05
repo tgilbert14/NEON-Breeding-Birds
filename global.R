@@ -63,6 +63,57 @@ NEON_DATA_SPAN <- "June 2013 to July 2024"
 APP_RELEASE_MARKER <- "breeding-birds-release-2026-v1"
 LIVE_FETCH <- FALSE              # production and local runtime are bundle-only
 
+# ---- NEON explorer suite registry --------------------------------------------
+# from tgilbert14/NEON-Small-Mammal-Tracker-App@1dea916 global.R (SUITE_APPS).
+# The ten Shiny explorers in suite order; names and URLs match the suite roster
+# (TG-Data-Apps .claude/neon/suite.json). One frame feeds the footer directory
+# and the About grid. is_self marks this app.
+SUITE_APPS <- data.frame(
+  key = c("small-mammal", "plant-diversity", "breeding-birds", "phenology",
+          "veg-structure", "ground-beetle", "water-chem", "mosquito", "inverts", "atlas"),
+  name = c("Small Mammal Tracker", "Plant Diversity Explorer", "Breeding Bird Explorer",
+           "Plant Phenology Explorer", "Vegetation Structure Explorer",
+           "Ground Beetle Tracker", "Water Chemistry Analyte Viewer", "Mosquito Pulse",
+           "My Little Inverts", "NEON Cross-Product Response Atlas"),
+  app_url = c(
+    "https://019ec337-7100-317e-5052-c3bf32ffcb79.share.connect.posit.cloud/",
+    "https://019ee109-30ae-006e-cb3b-143afeac57e3.share.connect.posit.cloud/",
+    "https://019ee116-75d9-5940-8ccd-9b8c7afabce4.share.connect.posit.cloud/",
+    "https://019ee118-bf17-1622-bd5d-e59cab3b36a7.share.connect.posit.cloud/",
+    "https://019ee110-8fd3-abae-aee3-02ea8e4274c8.share.connect.posit.cloud/",
+    "https://019ec8ff-2a4b-e0e9-871d-07a047a571d3.share.connect.posit.cloud/",
+    "https://019ebf59-b2ff-a20a-cb35-6d227ca6261a.share.connect.posit.cloud/",
+    "https://019ef0b1-0099-c999-1edc-4d47826044cc.share.connect.posit.cloud/",
+    "https://019ef4fb-c6c4-7ddf-2667-7e1021b2ef10.share.connect.posit.cloud/",
+    "https://019ee1cf-a484-44eb-a181-cd495df24b3b.share.connect.posit.cloud/"),
+  cover_url = c(
+    "https://tgilbert14.github.io/NEON-Small-Mammal-Tracker-App/",
+    "https://tgilbert14.github.io/NEON-Plant-Diversity/",
+    "https://tgilbert14.github.io/NEON-Breeding-Birds/",
+    "https://tgilbert14.github.io/NEON-Plant-Phenology-Explorer/",
+    "https://tgilbert14.github.io/NEON-Vegetation-Structure-Explorer/",
+    "https://tgilbert14.github.io/NEON-Ground-Beetle-Tracker/",
+    "https://tgilbert14.github.io/NEON-WaterChemistry-Analyte-Viewer-App/",
+    "https://tgilbert14.github.io/NEON-Mosquito-Pulse/",
+    "https://tgilbert14.github.io/NEON-My-Little-Inverts/",
+    "https://tgilbert14.github.io/NEON-Driver-Cascade/"),
+  stringsAsFactors = FALSE)
+SUITE_APPS$is_self <- SUITE_APPS$key == "breeding-birds"
+
+# Footer suite directory, built from SUITE_APPS (from the same Small Mammal
+# commit, ui.R). This app is marked and not linked; the others open their covers.
+suite_directory_nav <- function(apps = SUITE_APPS) {
+  if (is.null(apps) || !nrow(apps)) return(NULL)
+  tags$nav(class = "suite-dir", `aria-label` = "NEON Explorer Suite directory",
+    tags$ul(class = "suite-dir-list",
+      lapply(seq_len(nrow(apps)), function(i) {
+        tags$li(if (isTRUE(apps$is_self[i]))
+          tags$span(class = "suite-dir-self", `aria-current` = "page", apps$name[i])
+        else
+          tags$a(href = apps$cover_url[i], target = "_blank", rel = "noopener", apps$name[i]))
+      })))
+}
+
 # A deterministic exact-payload identity is written only after the clean
 # validator rebuilds every derived artifact. It binds the acquisition receipts,
 # Shiny runtime bytes, Pages poster bytes, and canonical Connect dependency

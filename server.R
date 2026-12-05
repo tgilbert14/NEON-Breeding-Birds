@@ -1074,17 +1074,13 @@ server <- function(input, output, session) {
           "). This app aggregates and derives summary metrics from the raw NEON data products; the underlying measurements are unaltered. It is an independent, unofficial tool and is not endorsed by NEON, Battelle, or the NSF.")),
       div(class="about-card about-suite-card",
         h4(bs_icon("stars"), " Explore the NEON Explorer Suite"),
-        p("Breeding Birds is one part of a ten-app ecology suite. Open a companion cover page to follow the cascade from environmental conditions through plants and animal communities."),
+        p(sprintf("Breeding Birds is one of %d apps in the NEON Explorer Suite. ", nrow(SUITE_APPS)),
+          "Open a companion cover page to follow the cascade from environmental conditions through plants and animal communities."),
+        # one registry (SUITE_APPS, global.R) feeds this grid and the footer
         div(class="suite-app-grid",
-          tags$a(class="suite-app-link", href="https://tgilbert14.github.io/NEON-Driver-Cascade/", target="_blank", rel="noopener", "NEON Cross-Product Response Atlas"),
-          tags$a(class="suite-app-link", href="https://tgilbert14.github.io/NEON-Small-Mammal-Tracker-App/", target="_blank", rel="noopener", "Small Mammals"),
-          tags$a(class="suite-app-link", href="https://tgilbert14.github.io/NEON-Ground-Beetle-Tracker/", target="_blank", rel="noopener", "Ground Beetles"),
-          tags$a(class="suite-app-link", href="https://tgilbert14.github.io/NEON-Plant-Diversity/", target="_blank", rel="noopener", "Plant Diversity"),
-          tags$a(class="suite-app-link", href="https://tgilbert14.github.io/NEON-Plant-Phenology-Explorer/", target="_blank", rel="noopener", "Plant Phenology"),
-          tags$a(class="suite-app-link", href="https://tgilbert14.github.io/NEON-Vegetation-Structure-Explorer/", target="_blank", rel="noopener", "Vegetation Structure"),
-          tags$a(class="suite-app-link", href="https://tgilbert14.github.io/NEON-WaterChemistry-Analyte-Viewer-App/", target="_blank", rel="noopener", "Water Chemistry"),
-          tags$a(class="suite-app-link", href="https://tgilbert14.github.io/NEON-Mosquito-Pulse/", target="_blank", rel="noopener", "Mosquito Pulse"),
-          tags$a(class="suite-app-link", href="https://tgilbert14.github.io/NEON-My-Little-Inverts/", target="_blank", rel="noopener", "My Little Inverts"))),
+          lapply(which(!SUITE_APPS$is_self), function(k)
+            tags$a(class="suite-app-link", href=SUITE_APPS$cover_url[k], target="_blank",
+                   rel="noopener", SUITE_APPS$name[k])))),
       div(class="about-card", h4(bs_icon("envelope"), " Desert Data Labs"),
         p(bs_icon("envelope"), " ", tags$a(href="mailto:desertdatalabs@gmail.com","desertdatalabs@gmail.com"), " · ",
           tags$a(href="https://data.neonscience.org/data-products/DP1.10003.001", target="_blank", "NEON data product"))))

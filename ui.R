@@ -305,6 +305,7 @@ ui <- bslib::page_fillable(
     p("Desert Data Labs · Tucson, AZ · ",
       tags$a(href = "mailto:desertdatalabs@gmail.com?subject=NEON%20Bird%20Explorer",
              style = "display:inline-flex;align-items:center;min-height:44px", "Feedback")),
+    suite_directory_nav(),
     p(style = "font-size:12.5px;color:var(--ink2)",
       sprintf("Data: NEON Breeding Landbird Point Counts (DP1.10003.001), %s, DOI %s, point counts from %s, CC BY 4.0. Not affiliated with NEON, Battelle, or the NSF. An educational data-exploration tool.",
               NEON_RELEASE, NEON_DOI, NEON_DATA_SPAN)))
