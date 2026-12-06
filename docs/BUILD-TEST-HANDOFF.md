@@ -1,5 +1,56 @@
 # Breeding Birds build and test handoff
 
+## 2026-12-06 · [Claude] Climate layer 2026-12-4, card statistics on one line, CI template sync (America/Phoenix)
+
+- **Scope:** branch `layer/2026-12-4` from `master` `ad89e5c`, for a draft
+  pull request. Changed: `R/climate.R`, `data/driver_priors.csv` and
+  `scripts/test_climate.R` (copied from the 2026-12-4 release), `server.R`
+  (five `climate_nbsp()` calls), `scripts/test_ui_contracts.R` (two checks),
+  the suite CI template files, `ci/app.conf` (the phone lines), and the
+  release stamp and manifest from `node ci/manifest.mjs fix`. No bundle, feed,
+  index or package record changed. Nothing is merged.
+- **Layer:** `R/climate.R` `e30e92d5...`, `data/driver_priors.csv`
+  `97cccfda...` and `scripts/test_climate.R` `14b198e3...` match the release
+  md5s; `data/climate.rds` is unchanged (`7996ccc3...`). Wording only: no Birds
+  card line changes. The climate test passes 90 checks with 6 skipped, and
+  `climate_ci_check()` passes. This app pins no version.
+- **One line per statistic:** `server.R` passes the card's setting, driver and
+  caveat lines (160 to 162), the "in context" line (218) and the modal's
+  setting line (237) through `climate_nbsp()`, never the "Why this driver"
+  line (238). The app's own Spearman sentence is a plotly annotation and stays
+  as it was. Two new checks in `scripts/test_ui_contracts.R` (6, was 4) fail
+  on `master` (the new script beside `master`'s `server.R` and `www/app.js`),
+  and each fails alone on a one-line mutation of this branch (the "in context"
+  line unwrapped; the modal's setting line unwrapped).
+- **Measured:** this Mac, R 4.5.2, Playwright 1.62.1 Chromium, 2026-12-06, a
+  `git archive` of `master` against this branch, `BRD_LIVE=0`, no NEON token,
+  outside HTTP refused. Each statistic's text, from its letter to the end of
+  its value, as a DOM Range; `getClientRects()` tops more than 2 px apart are
+  separate lines.
+
+  | | `master` | branch |
+  | --- | --- | --- |
+  | statistics split at 375 and 1440 px (SRER and TEAK, r and p on the caveat; DSNY, 16 °C; card and modal; 16 measured) | 0 | 0 |
+  | the same cards at every width from 320 to 440 px, step 2 (427 statistic-widths) | 64 split, at 32 widths, 390 px among them | 0 |
+  | console errors | 0 | 0 |
+
+- **CI template:** synced from TG-Data-Apps `990deec` with
+  `neon-ci-sync.mjs --write`; the 15 shared files equal the template byte for
+  byte. `ci/setter-priority.allow` holds no entry; the scan reads "setters ok:
+  21 observers in 10 R files". `ci/app.conf` gains `PHONE_SITES="SRER HARV"` and
+  `PHONE_PICKER="map #nationalPicker"`.
+- **Local:** `BOOT_PORT=8861 bash ci/local.sh` passes with Playwright (341 s;
+  "phone ok: ?site=SRER, then HARV through the picker, at 390 px ... no update
+  refused"), and `NODE_PATH=/nonexistent BOOT_PORT=8881 bash ci/local.sh`
+  passes with one skip line (319 s). `node ci/manifest.mjs fix` moved the
+  release instance from `sha256:0ec11814` to `sha256:f7d85f04`.
+- **Merge order:** no refresh run was in progress when this was pushed. The
+  publisher refuses a producer commit that does not contain current `master`,
+  so do not merge this while a refresh runs (`gh run list --workflow
+  refresh-data.yml -L 1`).
+- **Left:** the `check` run on the pull request, the lead's review and merge,
+  and the `live` workflow after the merge.
+
 ## 2026-12-06 · [Claude] The overlay's 5 s lift is stored in smtSafetyTimer (America/Phoenix)
 
 - **Scope:** branch `fix/overlay-timer` from `master` `cf78113`, for a draft
