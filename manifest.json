@@ -3268,7 +3268,7 @@
       "checksum": "f08c76db7a55266fc991d10a75a21bb2"
     },
     "data/release_stamp.json": {
-      "checksum": "e0a3b852346fde359cf7fae386622878"
+      "checksum": "bb8e319f4d905892fe0bd1de29c4a317"
     },
     "data/search_index.rds": {
       "checksum": "a93f309592586c3269a316697b60a913"
@@ -3451,7 +3451,7 @@
       "checksum": "5ae654cb9aad82eaa41f362fec27ef9d"
     },
     "server.R": {
-      "checksum": "f3d0348cf2ae01815330317730704e20"
+      "checksum": "3b189b292711a3580dd030915fb35123"
     },
     "ui.R": {
       "checksum": "0ca55923ed102a2f031aa6c58841c76e"
