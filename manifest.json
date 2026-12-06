@@ -3121,7 +3121,7 @@
       "checksum": "9925f1a35cd41881ede9bf89a8bb94bb"
     },
     "data/driver_priors.csv": {
-      "checksum": "1d82047d27a7f57f1f1b57ea79518138"
+      "checksum": "97cccfda3e046e6c99cd35c8a3fa8a16"
     },
     "data/env/ABBY.rds": {
       "checksum": "8383cacd73c94a4d1bf00c88bf722e9b"
@@ -3268,7 +3268,7 @@
       "checksum": "f08c76db7a55266fc991d10a75a21bb2"
     },
     "data/release_stamp.json": {
-      "checksum": "5abfc09ac0c0be3cb00b1c3731f81763"
+      "checksum": "655a3a185f246337f46b37eab025ad92"
     },
     "data/search_index.rds": {
       "checksum": "a93f309592586c3269a316697b60a913"
@@ -3436,7 +3436,7 @@
       "checksum": "531e95a808e4eb306ee23e9ef69ed3d4"
     },
     "R/climate.R": {
-      "checksum": "bb8fc3a7c76767fb7a75c3b961291e2b"
+      "checksum": "e30e92d58be7e82d2385a4f0835c29c4"
     },
     "R/env_helpers.R": {
       "checksum": "5df19ace37023400a022985e9bc684dd"
@@ -3451,7 +3451,7 @@
       "checksum": "5ae654cb9aad82eaa41f362fec27ef9d"
     },
     "server.R": {
-      "checksum": "d416cbceb7c556112769315d6c912354"
+      "checksum": "38d35531c3e2c4f65be29ab858055724"
     },
     "ui.R": {
       "checksum": "0ca55923ed102a2f031aa6c58841c76e"
