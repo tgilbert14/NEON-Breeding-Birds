@@ -51,10 +51,10 @@ document.addEventListener("shown.bs.tab", function () {
 function animateCount(el) {
   if (el.dataset.animated === "1") return;
   el.dataset.animated = "1";
-  // A freshly-rendered hero counter means a site just finished loading — the
-  // most reliable signal to dismiss the loading overlay (no reliance on a
-  // custom Shiny message, which doesn't always register in time).
-  if (typeof smtLoadDone === "function") smtLoadDone();
+  // The counter only counts. It used to dismiss the loading overlay as soon as
+  // it rendered, but it renders partway through the flush that also carries the
+  // server's switch to Overview, so a tab chosen then was switched back. Only
+  // the server's loadDone, sent after that flush, says ready.
   const target = parseFloat(el.getAttribute("data-target")) || 0;
   const suffix = el.dataset.suffix || "";          // e.g. "d", "m", "g"
   const isFloat = !Number.isInteger(target);

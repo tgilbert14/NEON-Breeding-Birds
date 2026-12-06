@@ -305,7 +305,17 @@ server <- function(input, output, session) {
     if (nrow(rv$board)) shinyjs::show("spPickerWrap") else shinyjs::hide("spPickerWrap")
     ch <- setNames(rv$board$scientificName, sprintf("%s · %s", rv$board$vernacular, rv$board$scientificName))
     updateSelectizeInput(session, "spSel", choices = c("Pick a species…"="", ch), selected = "", server = TRUE)
-    nav_select("tabs", "overview"); session$sendCustomMessage("countUp", list()); session$sendCustomMessage("loadDone", list())
+    nav_select("tabs", "overview")
+    # nav_select() and the update*Input() calls above wait for the end of this
+    # flush, but a custom message goes out at once. Sent here, "ready" reached
+    # the browser before the switch to Overview and the hero, and a tab chosen
+    # in that moment was switched back when the flush landed. So the count-up
+    # and the ready message go after the flush (the browser handles messages in
+    # order): by "ready", the switch and the hero are applied.
+    session$onFlushed(function() {
+      session$sendCustomMessage("countUp", list())
+      session$sendCustomMessage("loadDone", list())
+    }, once = TRUE)
     # Record the loaded site in the URL so back / forward / refresh restore it.
     if (!is_demo && is_release_site_code(rv$site)) updateQueryString(paste0("?site=", rv$site), mode = "replace")
     if (!nrow(rv$board))
