@@ -157,9 +157,9 @@ server <- function(input, output, session) {
     rail <- switch(ln$tier %||% "none", supported = "rail-strong", suggestive = "rail-mod", "rail-weak")
     div(class = paste("ec ec-climate", rail),
       div(class = "ec-eyebrow", bs_icon("cloud-sun"), tags$span("this site's climate driver")),
-      div(class = "ec-clim-line ec-clim-setting", ln$setting),
-      if (!is.null(ln$driver)) div(class = "ec-clim-line ec-clim-driver", ln$driver),
-      if (!is.null(ln$caveat)) div(class = "ec-clim-line ec-clim-caveat", ln$caveat),
+      div(class = "ec-clim-line ec-clim-setting", climate_nbsp(ln$setting)),
+      if (!is.null(ln$driver)) div(class = "ec-clim-line ec-clim-driver", climate_nbsp(ln$driver)),
+      if (!is.null(ln$caveat)) div(class = "ec-clim-line ec-clim-caveat", climate_nbsp(ln$caveat)),
       div(class = "ec-clim-more",
         actionLink("climDetail", "Why this driver, and the years behind it")))
   })
@@ -215,7 +215,7 @@ server <- function(input, output, session) {
       pick <- unique(c(yrs[which.min(m$x)], yrs[which.max(m$x)]))
       words <- vapply(pick, function(yr) sprintf("%d: %s", yr,
         climate_rank_words(CLIM, s, cp$L$driver, yr) %||% ""), "")
-      tags$p(class = "clim-context", paste0(paste(words, collapse = "; "), "."))
+      tags$p(class = "clim-context", climate_nbsp(paste0(paste(words, collapse = "; "), ".")))
     }
     links <- t$links
     tab <- if (!is.null(links) && nrow(links)) {
@@ -234,7 +234,7 @@ server <- function(input, output, session) {
     showModal(modalDialog(
       title = HTML(sprintf("This site's climate driver <span class='si-code'>(%s)</span>", htmltools::htmlEscape(s))),
       easyClose = TRUE, size = "l", footer = modalButton("Close"),
-      tags$p(tags$b(ln$setting)),
+      tags$p(tags$b(climate_nbsp(ln$setting))),
       if (!is.null(why_row)) tags$p(tags$b("Why this driver. "), paste0(sub("\\.$", "", why_row$reason), ". "), src),
       if (!is.null(cp)) tagList(
         plotlyOutput("climScatter", height = "320px"),

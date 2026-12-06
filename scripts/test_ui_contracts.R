@@ -130,4 +130,49 @@ check(count_of(src, "\\bsetTimeout\\s*\\(\\s*smtLoadDone\\b") == 1L && count_of(
             "and the one timed lift, smtSafetyTimer = setTimeout(smtLoadDone, 5000)), and smtLoadDone() and",
             "smtLoadStart() clear smtSafetyTimer first"))
 
+# ---- a statistic stays on one line of the page (2026-12-06) -------------------
+# Climate layer 2026-12-4's climate_nbsp() puts a no-break space on each side of
+# the "=" in "r = " and "p = " and between a number and "°C", so a phone does
+# not break a statistic from its value. It goes where a card line becomes HTML:
+# the card's setting, driver and caveat lines, the "in context" line and the
+# modal's setting line. Not the "Why this driver" line (table text, which holds
+# no statistic) and nothing written to a file. This check fails on master
+# ad89e5c, where those lines go onto the page as plain text.
+nbsp_call <- function(e) is.call(e) && identical(e[[1]], as.name("climate_nbsp"))
+class_of <- function(e) {
+  k <- if (is.null(names(e))) integer() else which(names(e) == "class")
+  if (length(k) == 1L && is.character(e[[k]])) e[[k]] else NA_character_
+}
+card_fields <- list()
+card_blocks <- list()
+walk_card <- function(e, parent = NULL) {
+  if (!is.call(e)) return(invisible())
+  if (identical(e[[1]], as.name("$")) && identical(e[[2]], as.name("ln")) &&
+      as.character(e[[3]]) %in% c("setting", "driver", "caveat")) {
+    guard <- is.call(parent) && identical(parent[[1]], as.name("is.null"))
+    if (!guard) card_fields[[length(card_fields) + 1L]] <<-
+      data.frame(field = as.character(e[[3]]), wrapped = nbsp_call(parent))
+  }
+  cls <- class_of(e)
+  if (!is.na(cls) && (startsWith(cls, "ec-clim-line") || identical(cls, "clim-context"))) {
+    nm <- names(e)
+    if (is.null(nm)) nm <- rep("", length(e))
+    body <- as.list(e)[-1L][!nzchar(nm[-1L])]
+    card_blocks[[length(card_blocks) + 1L]] <<-
+      data.frame(class = cls, wrapped = length(body) > 0L && all(vapply(body, nbsp_call, logical(1))))
+  }
+  for (i in seq_along(e)[-1L]) {
+    if (!identical(e[[i]], quote(expr = ))) walk_card(e[[i]], e)
+  }
+}
+for (ex in server_exprs) walk_card(ex)
+fields <- do.call(rbind, card_fields)
+blocks <- do.call(rbind, card_blocks)
+check(!is.null(fields) && all(fields$wrapped) &&
+        identical(as.integer(table(factor(fields$field, c("setting", "driver", "caveat")))), c(2L, 1L, 1L)),
+      "server.R: the card's setting, driver and caveat lines and the modal's setting line pass through climate_nbsp()")
+check(!is.null(blocks) && all(blocks$wrapped) && sum(startsWith(blocks$class, "ec-clim-line")) == 3L &&
+        sum(blocks$class == "clim-context") == 1L,
+      "server.R: each ec-clim-line div and the \"in context\" paragraph carry their text through climate_nbsp()")
+
 cat(sprintf("\nAll %d UI contract checks passed.\n", passed))
