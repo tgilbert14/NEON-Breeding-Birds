@@ -1,5 +1,52 @@
 # Breeding Birds build and test handoff
 
+## 2026-12-06 · [Claude] The overlay's 5 s lift is stored in smtSafetyTimer (America/Phoenix)
+
+- **Scope:** branch `fix/overlay-timer` from `master` `cf78113`, for a draft
+  pull request. Changed: `www/app.js` (`smtLoadStart()`),
+  `scripts/test_ui_contracts.R`, `scripts/check_tab_after_load.mjs`, and the
+  release stamp and manifest from `node ci/manifest.mjs fix`. No bundle, feed,
+  index or package record changed. Nothing is merged.
+- **Defect:** the 5 s lift inside the 90 s safety net was a bare
+  `setTimeout(smtLoadDone, 5000)`, not stored in `smtSafetyTimer`, so neither
+  `smtLoadDone()` nor the next `smtLoadStart()` could clear it: a load started
+  inside those 5 s had its overlay closed by the earlier load's lift. It is now
+  `smtSafetyTimer = setTimeout(smtLoadDone, 5000)`, as in Small Mammal (PR
+  115). The note was already reset at each start (`smtDefaultLoadNote`), so it
+  is unchanged.
+- **Checks:** `scripts/test_ui_contracts.R` has one new check (4, was 3): both
+  safety-net steps in `smtLoadStart()` are stored in `smtSafetyTimer`, the one
+  timed lift is `smtSafetyTimer = setTimeout(smtLoadDone, 5000)`, and
+  `smtLoadDone()` and `smtLoadStart()` clear the timer first. The 0 ms focus
+  timer in `smtLoadStart()` lifts nothing and is not counted. It fails on
+  `master` (the new script run in a `git archive` of `cf78113`).
+  `scripts/check_tab_after_load.mjs` now also runs the safety net on
+  Playwright's clock, at 1440 and 390 px: up at 89 s with the page's note and
+  at 91 s with the 90 s note, down by 96 s; then a second start 92 s into a
+  first one, right after a `loadDone` and with none between, must open with
+  the page's note and still be up 10 s later.
+- **Evidence:** run on this Mac, R 4.5.2, headless Chromium 151, 2026-12-06,
+  `git archive` of `master` and of this branch, each run with `BRD_LIVE=0`, no
+  NEON token.
+
+  | | `master` | branch |
+  | --- | --- | --- |
+  | sites that keep the chosen tab (SRER, HARV, KONZ, JORN, TOOL) | 5 of 5 | 5 of 5 |
+  | safety-net checks passed (1440 and 390 px) | 12 of 16 | 16 of 16 |
+  | a second start 92 s into a first (with or without a `loadDone` between), 10 s later | down (the first load's lift closed it) | up, note "Building the species board..." |
+  | cold `?site=SRER`, console errors at 1440 and 390 px | 0 | 0 |
+
+  `node ci/manifest.mjs fix` moved the release instance from
+  `sha256:dbe16a60` (at `cf78113`) to `sha256:0ec11814`.
+- **Local:** `BOOT_PORT=7722 bash ci/local.sh` passes, including the new check
+  and the release stamp in verify mode.
+- **Merge order:** no refresh run was in progress when this was pushed. The
+  publisher refuses a producer commit that does not contain current `master`,
+  so do not merge this while a refresh runs (`gh run list --workflow
+  refresh-data.yml -L 1`).
+- **Left:** the `check` run on the pull request, the lead's review and merge,
+  and the `live` workflow after the merge.
+
 ## 2026-12-05 · [Claude] A tab chosen at ready stays chosen (America/Phoenix)
 
 - **Scope:** branch `fix/ready-after-flush` from `master` `a80ffff`, for a
