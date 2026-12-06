@@ -1,5 +1,46 @@
 # Breeding Birds build and test handoff
 
+## 2026-12-05 · [Claude] Climate layer 2026-12-3 and steadied chart widths (America/Phoenix)
+
+- **Scope:** branch `drivers/2026-12-3` from `master` `6819347`. No bundle, feed
+  or index byte changes.
+- **Layer:** `R/climate.R` (md5 `bb8fc3a7`), `data/driver_priors.csv`
+  (`1d82047d`, version 2026-12-3, 163 rows) and `scripts/test_climate.R`
+  (`bd4ad47a`) are byte copies of the release; `data/climate.rds` was already
+  the release file (`7996ccc3`). The copies were committed before `node
+  ci/manifest.mjs fix`, because the stamp writer refuses a shared input that
+  differs from HEAD. `ci/test.sh` runs `climate_ci_check("data",
+  "terrestrial", "bird_index")` after the climate test.
+- **Widths:** the most-detected species bars and the species card's distance
+  chart take a steadied width (`chart_widths`, `chart_width()`; the Small
+  Mammal Tracker pattern, its pull request 111): a width is replaced only when
+  it moves by 24 px or more, and a hidden chart keeps its last width. The
+  one-click scatter under a short record says "N of 6 years so far.", as the
+  card does.
+- **Cards against the live app (2026-12-1),** from the committed feed with the
+  app's own call: no tier moves. 42 no-driver cards now say what they wait for
+  (18 "weather on the wintering grounds, and a count corrected for
+  detectability", 14 "a count corrected for detectability, from the distances
+  NEON records at each point", 9 "a regional count for each year, to follow
+  birds that move between regions", PUUM "a dated list of droughts and
+  storms"); the 5 no-clear-link cards (JORN, SJER, SOAP, SRER, TEAK) say "yet"
+  and the r the record needs; PUUM's reason is reworded.
+- **Evidence:** run on this Mac, R 4.5.2, 2026-12-05. `BOOT_PORT=7416 bash
+  ci/local.sh` passes, including all 86 climate checks (5 skipped in an app
+  copy) and the release check. Browser check at 1440 and 390 px for HARV, SRER,
+  GUAN, PUUM and KONZ: the card lines match the computed ones, nothing past the
+  card's edge at 390 px, no sideways scroll, no console error. Each steadied
+  chart drew once on first load. Six 17 px width changes after load redrew
+  each chart six times on `master` and not at all on this branch (SRER and
+  HARV, both widths).
+- **Refresh:** PR #17's guard carries both climate files from the commit the
+  refresh builds and compares them with HEAD, not with a pinned checksum, so
+  the 2026-12-3 table rides through unchanged. Nothing to change.
+- **Merge order:** refresh run 47586649982 was dispatched on `6819347`, and the
+  publisher refuses a producer commit that does not contain current `master`.
+  Merge this after that run has published and its candidate is merged or
+  closed, then rebase and run `node ci/manifest.mjs fix`.
+
 ## 2026-12-05 · [Claude] Refresh: the validator keeps the shared climate files (America/Phoenix)
 
 - **Failure:** refresh run

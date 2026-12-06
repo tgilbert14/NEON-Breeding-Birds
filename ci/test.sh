@@ -55,6 +55,8 @@ node scripts/check_custom_message_handlers.mjs
 Rscript --vanilla scripts/test_helpers.R
 # The shared climate method: settings, seasons, the stated driver table.
 Rscript --vanilla scripts/test_climate.R
+# The climate files are this release's, and manifest.json publishes them.
+Rscript --vanilla -e 'source("R/climate.R"); climate_ci_check("data", "terrestrial", "bird_index")'
 Rscript --vanilla scripts/test_bird_evidence_privacy.R
 Rscript --vanilla scripts/test_env_helpers.R
 Rscript --vanilla scripts/test_env_batching.R
