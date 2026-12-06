@@ -52,6 +52,24 @@ server <- function(input, output, session) {
       annotations=list(list(text=paste0(icon,"<br>",msg), showarrow=FALSE, font=list(color=if(is_dark())"#b3a692" else "#7a6f5d", size=15), align="center"))) %>%
     plotly::config(displayModeBar = FALSE)
 
+  # A chart's own width, steadied (the Small Mammal Tracker pattern). A chart
+  # that reads its width straight from session$clientData is redrawn on every
+  # pixel of change, and each redraw swaps the chart for the loading spinner. A
+  # scrollbar that comes and goes with the chart moves the width by about 17 px,
+  # so a width is taken once and replaced only when it moves by 24 px or more;
+  # a hidden chart (width 0) keeps its last width.
+  chart_widths <- reactiveValues()
+  for (id in c("topBar", "decayPlot")) local({
+    key <- id; input_name <- paste0("output_", id, "_width")
+    observe({
+      x <- session$clientData[[input_name]]
+      if (is.null(x) || !is.finite(x) || x <= 0) return()
+      cur <- isolate(chart_widths[[key]])
+      if (is.null(cur) || abs(x - cur) >= 24) chart_widths[[key]] <- x
+    }, priority = 100)
+  })
+  chart_width <- function(id) chart_widths[[id]]
+
   # wren's on-page caveat where the index reads blank cluster sizes as one bird.
   read_as_one_caveat <- function(sb = rv$sb) {
     if (is.null(sb) || (sb$n_detections_count_read_as_one %||% 0L) <= 0L) return(NULL)
@@ -570,7 +588,7 @@ server <- function(input, output, session) {
     # narrow chart gets a smaller name margin and font, flat ticks, the measure's
     # name in the note above the bars, and no in-bar method labels (the legend and
     # the hover still name the method).
-    narrow <- isTRUE((session$clientData$output_topBar_width %||% 1000) < 520)
+    narrow <- isTRUE((chart_width("topBar") %||% 1000) < 520)
     if (narrow) return(p %>% plotly::style(textposition = "none") %>% plotly_theme() %>% plotly::layout(
         barmode="stack", showlegend=TRUE,
         legend=list(orientation="h", x=0, y=-0.17, yanchor="top", title=list(text="first detected by")),
@@ -744,7 +762,7 @@ server <- function(input, output, session) {
     dd <- distance_decay(rv$obs, sci, rv$opportunity, rv$visits, rv$nvis)
     if (is.null(dd)) return(note_plot("At least 8 usable distances and complete visit effort are required"))
     bar_col <- method_col((rv$board$method[rv$board$scientificName == sci])[1] %||% "other")  # match its Bird Board dot
-    narrow <- isTRUE((session$clientData$output_decayPlot_width %||% 1000) < 520)
+    narrow <- isTRUE((chart_width("decayPlot") %||% 1000) < 520)
     plot_ly(dd, x=~band, y=~relative_rate, type="bar", marker=list(color=bar_col),
             customdata=~n, hovertemplate="%{x} m<br>relative rate %{y:.4f} · %{customdata} detections<extra></extra>") %>%
       plotly_theme(legend=FALSE) %>% plotly::layout(
