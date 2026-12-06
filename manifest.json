@@ -3268,7 +3268,7 @@
       "checksum": "f08c76db7a55266fc991d10a75a21bb2"
     },
     "data/release_stamp.json": {
-      "checksum": "29cb7215a8e2eb95a5687a228a099483"
+      "checksum": "8f73e3b0386e2a56b7b079a9e5d03792"
     },
     "data/search_index.rds": {
       "checksum": "a93f309592586c3269a316697b60a913"
@@ -3451,13 +3451,13 @@
       "checksum": "5ae654cb9aad82eaa41f362fec27ef9d"
     },
     "server.R": {
-      "checksum": "3b189b292711a3580dd030915fb35123"
+      "checksum": "d416cbceb7c556112769315d6c912354"
     },
     "ui.R": {
       "checksum": "0ca55923ed102a2f031aa6c58841c76e"
     },
     "www/app.js": {
-      "checksum": "9bd98cd765ab58918db03ebb9e15c492"
+      "checksum": "207c0c38d8e96e6bef6d0152d1f4c097"
     },
     "www/assets/birds-living-poster-v1-840.webp": {
       "checksum": "b5821f0d9ffedb61e3c9a0eda307e498"
