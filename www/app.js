@@ -144,11 +144,15 @@ function smtLoadStart(label) {
   ov.style.display = "flex";
   window.setTimeout(function () { try { ov.focus({ preventScroll: true }); } catch (e) {} }, 0);
   if (navigator.vibrate) { try { navigator.vibrate(12); } catch (e) {} }  // tactile "got it"
+  // Safety net so it can never stick: a note at 90 s, then the lift 5 s later.
+  // Each step stores its timer in smtSafetyTimer, so smtLoadDone() and the next
+  // smtLoadStart() clear whichever step is pending and an earlier load's lift
+  // cannot close a later load's overlay (as in Small Mammal's smtLoadStart()).
   clearTimeout(smtSafetyTimer);
-  smtSafetyTimer = setTimeout(function () {  // safety net so it can never stick
+  smtSafetyTimer = setTimeout(function () {
     var lateNote = document.getElementById("loadNote");
     if (lateNote) lateNote.textContent = "Still opening the bundled site data. The loading screen will clear automatically.";
-    setTimeout(smtLoadDone, 5000);
+    smtSafetyTimer = setTimeout(smtLoadDone, 5000);
   }, 90000);
 }
 function smtLoadDone() {
