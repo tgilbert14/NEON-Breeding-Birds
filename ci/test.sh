@@ -49,6 +49,9 @@ node scripts/check_cover.mjs
 # Every Shiny custom-message handler in www/ takes exactly one argument (a
 # handler with none stops the page's JavaScript when the server calls it).
 node scripts/check_custom_message_handlers.mjs
+# A load says "ready" only after the flush that switches tabs
+# (scripts/check_tab_after_load.mjs is the browser check).
+Rscript --vanilla scripts/test_ui_contracts.R
 
 # The numbers: helper maths, evidence privacy, the environment batch
 # producer and its oracle, and the release stamp contract.
