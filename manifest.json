@@ -3121,7 +3121,7 @@
       "checksum": "9925f1a35cd41881ede9bf89a8bb94bb"
     },
     "data/driver_priors.csv": {
-      "checksum": "fbe7a486cdfa6de7ff5a74a4c9256d55"
+      "checksum": "1d82047d27a7f57f1f1b57ea79518138"
     },
     "data/env/ABBY.rds": {
       "checksum": "8383cacd73c94a4d1bf00c88bf722e9b"
@@ -3268,7 +3268,7 @@
       "checksum": "f08c76db7a55266fc991d10a75a21bb2"
     },
     "data/release_stamp.json": {
-      "checksum": "bc02cce00833f458dec3bc1672ac321e"
+      "checksum": "ce37897a387b81eaaa0a1f522494828d"
     },
     "data/search_index.rds": {
       "checksum": "a93f309592586c3269a316697b60a913"
@@ -3436,7 +3436,7 @@
       "checksum": "531e95a808e4eb306ee23e9ef69ed3d4"
     },
     "R/climate.R": {
-      "checksum": "969b6ac65549e6843dacb51fe1747588"
+      "checksum": "bb8fc3a7c76767fb7a75c3b961291e2b"
     },
     "R/env_helpers.R": {
       "checksum": "5df19ace37023400a022985e9bc684dd"
