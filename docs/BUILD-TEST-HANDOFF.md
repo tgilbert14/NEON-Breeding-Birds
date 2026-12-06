@@ -1,5 +1,62 @@
 # Breeding Birds build and test handoff
 
+## 2026-12-05 · [Claude] A tab chosen at ready stays chosen (America/Phoenix)
+
+- **Scope:** branch `fix/ready-after-flush` from `master` `a80ffff`, for a
+  draft pull request. Changed: `server.R` (the end of `ingest()`),
+  `www/app.js` (`animateCount()`), `ci/test.sh`, two new scripts, and the
+  release stamp and manifest from `node ci/manifest.mjs fix`. No bundle, feed,
+  index or package record changed. Nothing is merged.
+- **Defect:** `ingest()` sent `countUp` and `loadDone` at once, while
+  `nav_select("tabs", "overview")` waits for the end of the flush, so a tab
+  chosen when the overlay lifted was switched back when the flush landed. The
+  hero count-up also ran `smtLoadDone()` itself, partway through that flush.
+  Both messages now go from `session$onFlushed(..., once = TRUE)` and
+  `animateCount()` only counts (the Plant Diversity pull request 39 fix).
+  Refused loads still send `loadDone` at once; they switch no tab. The old
+  comment said the count-up path existed because the custom message "doesn't
+  always register in time"; the `loadDone` handler ran in every one of 36
+  measured loads on `master` and on this branch, and the 90 s safety timer in
+  `smtLoadStart()` still clears the overlay if no answer comes.
+- **Picker:** unchanged. After a `?site=` load and "change site" it drew on
+  both trees (51 layers, 10 tiles at SRER, HARV and KONZ).
+- **Checks:** `scripts/test_ui_contracts.R` (3 checks, run by `ci/test.sh`)
+  fails when a block that calls `nav_select("tabs", ...)` sends `countUp` or
+  `loadDone` outside `session$onFlushed()`, when `countUp` is sent at once
+  anywhere, and when anything but the `loadDone` handler calls
+  `smtLoadDone()`; all three fail on `master`. `scripts/test_server_runtime.R`
+  still drives `ingest()` through `testServer()`.
+  `scripts/check_tab_after_load.mjs` is the browser check (exit 0 kept, 1
+  switched back, 2 could not run): on `master` 5 of 5 sites switched back
+  (exit 1), on this branch 5 of 5 kept (exit 0).
+- **Evidence:** run on this Mac, R 4.5.2, headless Chromium 151, 2026-12-05,
+  `git archive` of `master` and of this branch, NEON requests blocked (none
+  made). Cold: SRER, HARV and KONZ, 3 runs each, a tab clicked the moment the
+  ready message ran and checked 2 s later. In session: change site, then the
+  next site's popup Explore, 3 times.
+
+  | | `master` | branch |
+  | --- | --- | --- |
+  | cold, tab kept at ready (1440 px) | 0 of 9 | 9 of 9 |
+  | in session, tab kept at ready (1440 px) | 0 of 3 | 3 of 3 |
+  | the same at 390 px, cold and in session | not run | 9 of 9, 3 of 3 |
+  | ready before the hero named the site | 12 of 12 | 0 of 12 |
+
+  Focus moved to `#appMain` at ready in every run on both trees. Count-ups
+  reached their targets, the address kept `?site=`, the overlay was hidden and
+  both `ddl-*` meta markers were set in every run; no console error at 1440 or
+  390 px. `node ci/manifest.mjs fix` moved the release instance from
+  `sha256:dbfcda2c` (at `a80ffff`) to `sha256:dbe16a60`; on the final tree the
+  first page's `ddl-release-instance` equals it and the browser check exits 0.
+- **Local:** `BOOT_PORT=7435 bash ci/local.sh` passes, including the three
+  new checks and the release stamp in verify mode.
+- **Merge order:** no refresh run was in progress when this was pushed. The
+  publisher refuses a producer commit that does not contain current `master`,
+  so do not merge this while a refresh runs (`gh run list --workflow
+  refresh-data.yml -L 1`).
+- **Left:** the `check` run on the pull request, the lead's review and merge,
+  and the `live` workflow after the merge.
+
 ## 2026-12-05 · [Claude] Climate layer 2026-12-3 and steadied chart widths (America/Phoenix)
 
 - **Scope:** branch `drivers/2026-12-3` from `master` `6819347`. No bundle, feed
