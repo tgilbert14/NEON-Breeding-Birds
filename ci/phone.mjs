@@ -14,7 +14,7 @@
 //     PHONE_PORT    the app's port (default BOOT_PORT + 1)
 //     DIALOG_OPENERS  controls that open a dialog, space separated CSS selectors; write
 //                   "<tab value>@<selector>" when the control sits on a tab that must be shown
-//                   first. Unset, nothing below about dialogs runs.
+//                   first (a tab inside a menu works too). Unset, nothing below about dialogs runs.
 //
 // With DIALOG_OPENERS it also checks that keyboard focus goes back to the control that
 // opened a dialog (www/dialog-focus.js, the same file in every app): at 1440 px, on ?site=
@@ -264,10 +264,18 @@ async function tabPass(pg, o, where) {
 }
 
 // Show the tab an opener sits on (a tab link with that data-value), until the opener is on screen.
+// A tab link inside a closed menu cannot be clicked, so that tab is shown through Bootstrap.
 async function showTab(pg, o) {
-  const link = pg.locator(`[data-bs-toggle="tab"][data-value="${o.tab}"], [data-toggle="tab"][data-value="${o.tab}"]`).first();
+  const sel = `[data-bs-toggle="tab"][data-value="${o.tab}"], [data-toggle="tab"][data-value="${o.tab}"]`;
+  const link = pg.locator(sel).first();
   for (let i = 0; i < 3; i++) {
-    await link.click({ timeout: 10000 }).catch(() => {});
+    if (await link.isVisible().catch(() => false)) await link.click({ timeout: 10000 }).catch(() => {});
+    else await pg.evaluate((s) => {
+      const l = document.querySelector(s);
+      if (!l) return;
+      if (window.bootstrap && window.bootstrap.Tab) window.bootstrap.Tab.getOrCreateInstance(l).show();
+      else if (window.jQuery) window.jQuery(l).tab("show");
+    }, sel).catch(() => {});
     if (await pg.locator(o.sel).first().waitFor({ state: "visible", timeout: 10000 }).then(() => true, () => false)) return;
   }
 }
