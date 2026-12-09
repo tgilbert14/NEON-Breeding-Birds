@@ -6,7 +6,7 @@
   "doi": "10.48443/v6hs-mx57",
   "source_receipt_sha256": "a6e6710bc60e66a1e04bf4c1b304691b6a30e64a32086610ada713538ab03b97",
   "environment_receipt_sha256": "3e0e4cfe173d806c7c8e196f8ca4e16f0395dc32bd59f131e8e256d49a517c11",
-  "payload_sha256": "719f0f4137de4a46e3ec4c2a6d38e0da70ca66dc94f8933f52d71eaa727c69ee",
+  "payload_sha256": "b36e8e7554a3e7419e421d14c66a63cd526b8ccd35ba5083df23f7cc86119bc8",
   "manifest_contract_sha256": "5335fb88c9162789f0c7fd29e89e9efc51a42d0836c122c4efcbe52a787abdef",
-  "release_id": "sha256:f7d85f0414f5236bab60bcbea74a96c118a1ab99106727590308fe416be6a937"
+  "release_id": "sha256:ec29fca51ecb13c543656eab23695ea97f689c5804fdb3c9ab28597c8aed2025"
 }
