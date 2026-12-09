@@ -2,7 +2,7 @@
 
 ## 2026-12-09 · [Claude] Focus goes back to the control that opened a dialog (America/Phoenix)
 
-- `www/dialog-focus.js` is the suite's shared dialog focus block, copied unedited (md5 `362590c1766591421ef3d73020197f60`), loaded on every page from `ui.R` `tags$head` right after `pincards.js` through `asset_url()`; `scripts/check_cover.mjs` pins its SHA-256 and the `ui.R` line. `ci/phone.mjs` (md5 `a6fd7e7ec2cceedafa92476f83a0fb97`) and `ci/README.md` (md5 `c436f91815cd881c7283105026b12142`) are the suite template's, and `DIALOG_OPENERS` in `ci/app.conf` names `#help`, `#howSampledHero` and `community@#climDetail` for its dialog focus check.
+- `www/dialog-focus.js` is the suite's shared dialog focus block, version 3, copied unedited (md5 `338865f7e26cdabb3a69d02cb55c52fc`), loaded on every page from `ui.R` `tags$head` right after `pincards.js` through `asset_url()`; `scripts/check_cover.mjs` pins its SHA-256 and the `ui.R` line. `ci/phone.mjs` (md5 `a6fd7e7ec2cceedafa92476f83a0fb97`) and `ci/README.md` (md5 `c436f91815cd881c7283105026b12142`) are the suite template's, and `DIALOG_OPENERS` in `ci/app.conf` names `#help`, `#howSampledHero` and `community@#climDetail` for its dialog focus check.
 
 ## 2026-12-06 · [Claude] Climate layer 2026-12-4, card statistics on one line, CI template sync (America/Phoenix)
 
