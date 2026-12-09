@@ -243,6 +243,12 @@ const artFiles = [
 assert(fs.existsSync(path.join(root, "www/vendor/html-to-image/LICENSE")), "vendored html-to-image license is missing");
 assert(sha256("www/vendor/html-to-image/html-to-image.js") === "a90b42909d80964269ef6d5f3d1e4a5a7e2a4c263a5d2a76a9e7151901343262",
   "vendored html-to-image bytes differ from the reviewed suite copy");
+// The suite's dialog focus block (focus goes back to the control that opened a
+// dialog): the same bytes in every NEON app, loaded on every page.
+assert(fs.existsSync(path.join(root, "www/dialog-focus.js")), "www/dialog-focus.js is missing (the suite's dialog focus block)");
+assert(sha256("www/dialog-focus.js") === "ace4f613936ac19ce2f62f3fe14f4016d2e6c5d46167148d15d7c7cff3c6a258",
+  "www/dialog-focus.js bytes differ from the suite's shared copy");
+includes(ui, 'asset_url("dialog-focus.js")', "ui.R");
 for (const [name, dimensions, reader] of artFiles) {
   const docsPath = `docs/assets/${name}`;
   const appPath = `www/assets/${name}`;

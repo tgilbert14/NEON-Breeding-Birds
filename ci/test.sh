@@ -8,7 +8,7 @@ source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 # remote asset at startup. Then the cover page's agreed content.
 node - <<'NODE'
 const fs = require("node:fs");
-const files = ["www/app.js", "www/pincards.js"];
+const files = ["www/app.js", "www/pincards.js", "www/dialog-focus.js"];
 const pattern = /Shiny\.addCustomMessageHandler\(\s*["'][^"']+["']\s*,\s*function\s*\(([^)]*)\)/g;
 let seen = 0;
 const invalid = [];
