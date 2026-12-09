@@ -3268,7 +3268,7 @@
       "checksum": "f08c76db7a55266fc991d10a75a21bb2"
     },
     "data/release_stamp.json": {
-      "checksum": "655a3a185f246337f46b37eab025ad92"
+      "checksum": "e28b0e74ba596595c4ec0f815c046e50"
     },
     "data/search_index.rds": {
       "checksum": "a93f309592586c3269a316697b60a913"
@@ -3454,7 +3454,7 @@
       "checksum": "38d35531c3e2c4f65be29ab858055724"
     },
     "ui.R": {
-      "checksum": "0ca55923ed102a2f031aa6c58841c76e"
+      "checksum": "4f08781332ad88f9f965a232964eda28"
     },
     "www/app.js": {
       "checksum": "b53397a0c2fb36af25baefe0a2bbc617"
@@ -3470,6 +3470,9 @@
     },
     "www/bird.css": {
       "checksum": "8961f3086b984d69fded040e3eac92ff"
+    },
+    "www/dialog-focus.js": {
+      "checksum": "8f62d373fa194fc91c31a124a2ef33ed"
     },
     "www/pincards.js": {
       "checksum": "51067e370397cfe8251d82e5acddf036"

@@ -89,7 +89,8 @@ ui <- bslib::page_fillable(
     tags$link(rel = "stylesheet", href = asset_url("bird.css")),
     tags$link(rel = "stylesheet", href = asset_url("poster.css")),
     tags$script(src = asset_url("app.js")),
-    tags$script(src = asset_url("pincards.js"))
+    tags$script(src = asset_url("pincards.js")),
+    tags$script(src = asset_url("dialog-focus.js"))
   ),
   useShinyjs(),
 

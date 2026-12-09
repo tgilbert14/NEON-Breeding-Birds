@@ -1,5 +1,9 @@
 # Breeding Birds build and test handoff
 
+## 2026-12-09 · [Claude] Focus goes back to the control that opened a dialog (America/Phoenix)
+
+- `www/dialog-focus.js` is the suite's shared dialog focus block, version 4, copied unedited (md5 `8f62d373fa194fc91c31a124a2ef33ed`), loaded on every page from `ui.R` `tags$head` right after `pincards.js` through `asset_url()`; `scripts/check_cover.mjs` pins its SHA-256 and the `ui.R` line. `ci/phone.mjs` (template version 2, md5 `e36cabf38645d40ddc859727a9320336`) and `ci/README.md` (md5 `c436f91815cd881c7283105026b12142`) are the suite template's, and `DIALOG_OPENERS` in `ci/app.conf` names `#help`, `#howSampledHero` and `community@#climDetail` for its dialog focus check.
+
 ## 2026-12-06 · [Claude] Climate layer 2026-12-4, card statistics on one line, CI template sync (America/Phoenix)
 
 - **Scope:** branch `layer/2026-12-4` from `master` `ad89e5c`, for a draft

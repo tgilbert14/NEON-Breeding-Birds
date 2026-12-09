@@ -452,6 +452,7 @@ jobs:
           Rscript --vanilla scripts/test_server_runtime.R
           node --check www/app.js
           node --check www/pincards.js
+          node --check www/dialog-focus.js
           bash -n scripts/post_deploy_smoke.sh
           git diff --check
 
