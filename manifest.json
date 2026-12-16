@@ -3268,7 +3268,7 @@
       "checksum": "f08c76db7a55266fc991d10a75a21bb2"
     },
     "data/release_stamp.json": {
-      "checksum": "e28b0e74ba596595c4ec0f815c046e50"
+      "checksum": "257aafab0d3aaee204b5e5c7de5e5f55"
     },
     "data/search_index.rds": {
       "checksum": "a93f309592586c3269a316697b60a913"
@@ -3436,7 +3436,7 @@
       "checksum": "531e95a808e4eb306ee23e9ef69ed3d4"
     },
     "R/climate.R": {
-      "checksum": "e30e92d58be7e82d2385a4f0835c29c4"
+      "checksum": "846fe21e1f6d1747f0d8a24e6c3075b3"
     },
     "R/env_helpers.R": {
       "checksum": "5df19ace37023400a022985e9bc684dd"
