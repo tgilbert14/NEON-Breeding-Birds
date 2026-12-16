@@ -1,5 +1,44 @@
 # Breeding Birds build and test handoff
 
+## 2026-12-15 · [Claude] Climate layer 2026-12-15; card statistics checked at 320, 375 and 390 px (America/Phoenix)
+
+- **Scope:** branch `fix/stat-line-breaks` from `master` `b415f28`, for a draft
+  pull request. `R/climate.R` (md5 `846fe21e1f6d1747f0d8a24e6c3075b3`) and
+  `scripts/test_climate.R` (md5 `7d518b0a49ecb30d2ce8183a36164d7d`) are copied
+  unedited from the 2026-12-15 layer. `node ci/manifest.mjs fix` restamped
+  `data/release_stamp.json` and `docs/release.json` (release instance
+  `sha256:57d019dd` to `sha256:d89e6e6c`) and moved two manifest checksums.
+  `climate_nbsp()` now also binds <, >, ≤ and ≥ and their HTML names beside r
+  and p. The driver table stays 2026-12-4; no number or card line changes. The
+  climate test passes 91 checks with 6 skipped. `server.R` is unchanged: every
+  line on the page that holds an r or p statistic already passes through
+  `climate_nbsp()` (the five calls from 2026-12-06).
+- **Measured:** this Mac, R 4.5.2, Playwright 1.62.1 Chromium, 2026-12-15, a
+  `git archive` of `master` against this branch, `BRD_LIVE=0`, no NEON token,
+  outside HTTP refused. Each site opened from `?site=` with phone emulation;
+  every tab shown in turn, then the How it works, how this site was sampled
+  and driver dialogs opened. A statistic is r or p, a sign and a value; it splits when the
+  DOM Range from its letter to the end of its value has client rects on more
+  than one line.
+
+  | | `master` | branch |
+  | --- | --- | --- |
+  | r and p statistics at 320, 375 and 390 px (SRER, SJER, TEAK) | 27, 0 split | 27, 0 split |
+  | the Community tab at every width from 320 to 440 px, step 2 | 549 statistic-widths, 0 split | 549, 0 split |
+  | statistics in a dialog, another tab or a note | none | none |
+  | console errors | 0 | 0 |
+
+  Every statistic on screen is on the driver card. The app's own Spearman line
+  is a plotly annotation, which does not wrap.
+- **Local:** `BOOT_PORT=8510 bash ci/local.sh` passes with Playwright (6 min
+  17 s; "phone ok: ?site=SRER, then HARV through the picker, at 390 px ...
+  focus went back to #help, #howSampledHero, #climDetail after Escape and Close
+  at 1440 px and to #help at 390 px; no update refused").
+- **Left:** the `check` run on the pull request, the lead's review and merge,
+  and `live` after the merge. The publisher refuses a producer commit that does
+  not contain current `master`, so do not merge this while a refresh runs.
+  Not verified: WebKit, Firefox, a real phone, the deployed app.
+
 ## 2026-12-09 · [Claude] Focus goes back to the control that opened a dialog (America/Phoenix)
 
 - `www/dialog-focus.js` is the suite's shared dialog focus block, version 4, copied unedited (md5 `8f62d373fa194fc91c31a124a2ef33ed`), loaded on every page from `ui.R` `tags$head` right after `pincards.js` through `asset_url()`; `scripts/check_cover.mjs` pins its SHA-256 and the `ui.R` line. `ci/phone.mjs` (template version 2, md5 `e36cabf38645d40ddc859727a9320336`) and `ci/README.md` (md5 `c436f91815cd881c7283105026b12142`) are the suite template's, and `DIALOG_OPENERS` in `ci/app.conf` names `#help`, `#howSampledHero` and `community@#climDetail` for its dialog focus check.
